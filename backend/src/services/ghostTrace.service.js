@@ -10,6 +10,7 @@ const { publishIndicator } = require("./threatIntelligence.service");
 const { recordTrustedPosition, proposeNavigationAction } = require("./navigationResponse.service");
 const { appendIncidentEventSafely } = require("./incidentTimeline.service");
 const { inferActiveModel } = require("./mlRuntime.service");
+const { recordObservation } = require("./mlObservation.service");
 const { runtimeFeatures } = require("./mlTraining.service");
 const { observeOperation } = require("./observability.service");
 const { getPolicy, getOrRefreshBaseline, effectiveThreshold, analyzeSlowDrift } = require("./ghostTraceBaseline.service");
@@ -218,7 +219,8 @@ const processGhostTraceDetection = async ({ telemetry, previousState, vessel, io
         { at: sample.timestamp || new Date(), gap: preliminary.signalsEvaluated.aisGapMeters },
     ], policy.slowDrift?.toObject ? policy.slowDrift.toObject() : policy.slowDrift);
     const analysis = analyzeGhostTrace(sample, previousState, threshold, { baseline: baseline.toObject ? baseline.toObject() : baseline, slowDrift });
-    const mlInference = await inferActiveModel("GHOSTTRACE", runtimeFeatures.GHOSTTRACE(analysis), vessel._id);
+    const modelFeatures = runtimeFeatures.GHOSTTRACE(analysis);
+    const mlInference = await inferActiveModel("GHOSTTRACE", modelFeatures, vessel._id);
     if (mlInference) {
         analysis.signalsEvaluated.mlInference = mlInference;
         analysis.confidenceScore = Number(Math.max(analysis.confidenceScore, mlInference.probability).toFixed(3));
@@ -231,6 +233,7 @@ const processGhostTraceDetection = async ({ telemetry, previousState, vessel, io
         telemetry: telemetry._id,
         ...analysis,
     });
+    await recordObservation({ module: "GHOSTTRACE", vessel: vessel._id, sourceModel: "GhostTraceEvent", sourceId: event._id, source: telemetry.source || "API", simulated: telemetry.source === "SIMULATOR", features: modelFeatures, evidence: { detected: analysis.detected, confidenceScore: analysis.confidenceScore, aisGapMeters: analysis.signalsEvaluated?.aisGapMeters, deadReckoningGapMeters: analysis.signalsEvaluated?.deadReckoningGapMeters, physicalMotion: analysis.signalsEvaluated?.mpu6050?.physicalMotion } }).catch((error) => console.error("GhostTrace ML observation error:", error.message));
     if (!analysis.detected) {
         await recordTrustedPosition({
             telemetry,

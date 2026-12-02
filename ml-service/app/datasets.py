@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import numpy as np
 
 FEATURES = {
@@ -37,8 +38,43 @@ def generate_dataset(module: str, sample_count: int, seed: int) -> tuple[np.ndar
     payload = json.dumps({"module": module, "seed": seed, "x": values.round(6).tolist(), "y": labels.tolist()}, separators=(",", ":"))
     return values, labels, hashlib.sha256(payload.encode()).hexdigest()
 
+
+def reviewed_dataset(module: str, samples: list) -> tuple[np.ndarray, np.ndarray, str]:
+    names = FEATURES[module]
+    if not 100 <= len(samples) <= 5000:
+        raise ValueError("Reviewed training requires 100 to 5000 labelled observations")
+    values = []
+    labels = []
+    for sample in samples:
+        features = sample.features if hasattr(sample, "features") else sample["features"]
+        label = sample.label if hasattr(sample, "label") else sample["label"]
+        if set(features) != set(names) or label not in (0, 1):
+            raise ValueError("Observation features or label do not match the selected module")
+        row = [float(features[name]) for name in names]
+        if any(not math.isfinite(value) or value < 0 or value > 1 for value in row):
+            raise ValueError("Observation features must be finite values between 0 and 1")
+        values.append(row)
+        labels.append(label)
+    if min(labels.count(0), labels.count(1)) < 20:
+        raise ValueError("Reviewed training requires at least 20 observations per class")
+    flags = [bool(sample.simulated if hasattr(sample, "simulated") else sample.get("simulated", False)) for sample in samples]
+    vessels = [str(sample.vessel if hasattr(sample, "vessel") else sample.get("vessel", "")) for sample in samples]
+    payload = json.dumps({"module": module, "x": values, "y": labels, "simulated": flags, "vessels": vessels}, separators=(",", ":"))
+    return np.asarray(values, dtype=np.float32), np.asarray(labels, dtype=np.int64), hashlib.sha256(payload.encode()).hexdigest()
+
 def make_sequences(values: np.ndarray, sequence_length: int, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
     noise = rng.normal(0, .035, (len(values), sequence_length, values.shape[1])).astype(np.float32)
     trend = np.linspace(-.04, .04, sequence_length, dtype=np.float32)[None, :, None]
     return np.clip(values[:, None, :] + noise + trend, 0, 1)
+
+def observed_sequences(values: np.ndarray, vessels: list[str], sequence_length: int) -> np.ndarray:
+    """Use only this vessel's current and earlier observations for each row."""
+    history: dict[str, list[np.ndarray]] = {}
+    output = []
+    for row, vessel in zip(values, vessels):
+        prior = history.setdefault(vessel, [])
+        window = (prior[-(sequence_length - 1):] + [row])[-sequence_length:]
+        output.append(np.stack([window[0]] * (sequence_length - len(window)) + window))
+        prior.append(row)
+    return np.asarray(output, dtype=np.float32)

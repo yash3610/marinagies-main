@@ -14,6 +14,7 @@ const { publishIndicator } = require("./threatIntelligence.service");
 const { appendIncidentEventSafely } = require("./incidentTimeline.service");
 const { distanceKm } = require("./sarVerify.service");
 const { inferActiveModel } = require("./mlRuntime.service");
+const { recordObservation } = require("./mlObservation.service");
 const { runtimeFeatures } = require("./mlTraining.service");
 const { observeOperation } = require("./observability.service");
 
@@ -93,6 +94,19 @@ const scoreRemoteCommand = ({ input, operatorRole, baseline = null, vesselState 
         authorityCheck: { score: authority, weight: WEIGHTS.authorityCheck, reasons: authorityReasons },
     };
     return { riskFactors, riskScore, riskPercent: Math.round(riskScore * 100), decision, status: decision === "AUTO_EXECUTE" ? "INTERCEPTED" : decision === "HOLD" ? "PENDING_APPROVAL" : "BLOCKED", requiresMfa: decision !== "AUTO_EXECUTE", explanation: { whatHappened: `${type.replaceAll("_", " ")} command was intercepted before reaching vessel controls.`, whyItMatters: decision === "AUTO_EXECUTE" ? "The command matches mission, operator and environmental expectations." : decision === "HOLD" ? "The command contains unusual characteristics and requires explicit ROC supervisor approval." : "The command exceeds the safe risk limit or the operator lacks authority.", whatCausedIt: `Composite command risk is ${Math.round(riskScore * 100)}% across six integrity checks.`, recommendedAction: decision === "AUTO_EXECUTE" ? "Monitor the command outcome." : decision === "HOLD" ? "A ROC supervisor must complete MFA re-authentication before approving or rejecting it." : "Keep the command blocked, acknowledge it with MFA and investigate the operator session." } };
+};
+
+const applyMlCommandRisk = (result, mlInference) => {
+    if (!mlInference) return result;
+    const deterministicDecision = result.decision;
+    result.riskScore = Math.max(result.riskScore, Number(mlInference.probability.toFixed(3)));
+    result.riskPercent = Math.round(result.riskScore * 100);
+    const authorized = result.riskFactors.authorityCheck.score === 0;
+    result.decision = !authorized || deterministicDecision === "BLOCK" ? "BLOCK" : deterministicDecision === "HOLD" || mlInference.probability > 0.3 ? "HOLD" : "AUTO_EXECUTE";
+    result.status = result.decision === "AUTO_EXECUTE" ? "INTERCEPTED" : result.decision === "HOLD" ? "PENDING_APPROVAL" : "BLOCKED";
+    result.requiresMfa = result.decision !== "AUTO_EXECUTE";
+    result.explanation.whatCausedIt += ` Active ${mlInference.modelKey} v${mlInference.version} produced ${(mlInference.probability * 100).toFixed(1)}% unsafe-command probability.`;
+    return result;
 };
 
 const executeCommand = async (command, io) => {
@@ -182,16 +196,10 @@ const interceptRemoteCommand = async ({ input, operatorId, operatorRole, io }) =
         ? weatherRows.map((row) => ({ row, distance: distanceKm(vesselLocation, row.center) })).filter((item) => item.distance <= item.row.radiusKm).sort((a, b) => a.distance - b.distance)[0]?.row || null
         : null;
     const result = scoreRemoteCommand({ input: { ...input, type, issuedAt }, operatorRole, baseline, vesselState, weather, recentCommands });
-    const mlInference = await inferActiveModel("ROCSHIELD", runtimeFeatures.ROCSHIELD(result), vessel._id);
-    if (mlInference) {
-        result.riskScore = Math.max(result.riskScore, Number(mlInference.probability.toFixed(3)));
-        result.riskPercent = Math.round(result.riskScore * 100);
-        const authorized = result.riskFactors.authorityCheck.score === 0;
-        result.decision = !authorized || result.riskScore >= 0.7 ? "BLOCK" : result.riskScore > 0.3 ? "HOLD" : "AUTO_EXECUTE";
-        result.status = result.decision === "AUTO_EXECUTE" ? "INTERCEPTED" : result.decision === "HOLD" ? "PENDING_APPROVAL" : "BLOCKED";
-        result.requiresMfa = result.decision !== "AUTO_EXECUTE";
-        result.explanation.whatCausedIt += ` Active ${mlInference.modelKey} v${mlInference.version} produced ${(mlInference.probability * 100).toFixed(1)}% unsafe-command probability.`;
-    }
+    const deterministicDecision = result.decision;
+    const modelFeatures = runtimeFeatures.ROCSHIELD(result);
+    const mlInference = await inferActiveModel("ROCSHIELD", modelFeatures, vessel._id);
+    applyMlCommandRisk(result, mlInference);
     let command;
     try {
         command = await RemoteCommand.create({ commandId: input.commandId || `ROC-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, nonce: input.nonce, vessel: vessel._id, operator: operatorId, operatorRole, type, parameters: input.parameters || {}, issuedAt, offlineMode: true, contextSnapshot: { vesselState: { heading: vesselState.heading, speed: vesselState.speed, status: vesselState.status, destination: vesselState.destination }, weather, baseline: baseline || null, mlInference }, ...result, processingTimeMs: Date.now() - startedAt, simulated: Boolean(input.simulated) });
@@ -199,6 +207,7 @@ const interceptRemoteCommand = async ({ input, operatorId, operatorRole, io }) =
         if (error?.code === 11000) throw Object.assign(new Error("Duplicate command or nonce rejected as a replay"), { status: 409 });
         throw error;
     }
+    await recordObservation({ module: "ROCSHIELD", vessel: vessel._id, sourceModel: "RemoteCommand", sourceId: command._id, source: input.simulated ? "SIMULATOR" : "REMOTE_COMMAND", simulated: Boolean(input.simulated), features: modelFeatures, evidence: { commandType: type, deterministicDecision, authorityCheck: result.riskFactors.authorityCheck.score, operatorRole } }).catch((error) => console.error("ROCShield ML observation error:", error.message));
     try {
         await createThreatResponse(command, io);
     } catch (error) {
@@ -216,4 +225,4 @@ const interceptRemoteCommand = async ({ input, operatorId, operatorRole, io }) =
     return populated;
 };
 
-module.exports = { WEIGHTS, COMMAND_TYPES, ROLE_COMMANDS, clamp, angularDifference, scoreRemoteCommand, executeCommand, activateSafeMode, interceptRemoteCommand };
+module.exports = { WEIGHTS, COMMAND_TYPES, ROLE_COMMANDS, clamp, angularDifference, scoreRemoteCommand, applyMlCommandRisk, executeCommand, activateSafeMode, interceptRemoteCommand };

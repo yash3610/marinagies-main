@@ -15,7 +15,7 @@ const request = async (path, { method = "GET", body, timeoutMs = 5000 } = {}) =>
     } finally { clearTimeout(timer); }
 };
 
-const trainPythonModel = ({ module, sampleCount, seed }) => request(`/v1/train/${encodeURIComponent(module)}`, { method: "POST", body: { sample_count: sampleCount, seed }, timeoutMs: 10 * 60 * 1000 });
+const trainPythonModel = ({ module, sampleCount, seed, samples }) => request(`/v1/train/${encodeURIComponent(module)}`, { method: "POST", body: { sample_count: sampleCount, seed, ...(samples ? { samples } : {}) }, timeoutMs: 10 * 60 * 1000 });
 const predictPythonModel = ({ module, modelId, features, sequence }) => request(`/v1/predict/${encodeURIComponent(module)}`, { method: "POST", body: { model_id: modelId, features, ...(sequence ? { sequence } : {}) }, timeoutMs: 2500 });
 const pythonMlHealth = async () => {
     if (!configured()) return { configured: false, available: false };

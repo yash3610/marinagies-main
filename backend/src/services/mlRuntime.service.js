@@ -1,5 +1,6 @@
 const FleetModel = require("../models/FleetModel");
 const VesselModelDeployment = require("../models/VesselModelDeployment");
+const MLObservation = require("../models/MLObservation");
 const { predictProbability } = require("./mlTraining.service");
 const { predictPythonModel } = require("./pythonMlClient.service");
 
@@ -18,7 +19,13 @@ const inferActiveModel = async (module, features, vesselId = null) => {
     if (!model?.artifact) return null;
     if (model.artifact.engine === "PYTHON_SPECIALIZED") {
         try {
-            const prediction = await predictPythonModel({ module: normalizedModule, modelId: model.artifact.pythonModelId, features });
+            let sequence;
+            if (normalizedModule === "GHOSTTRACE" && vesselId) {
+                const previous = await MLObservation.find({ module: normalizedModule, vessel: vesselId }).sort({ createdAt: -1 }).limit(7).select("features").lean();
+                sequence = [...previous.reverse().map((item) => model.artifact.featureNames.map((name) => Number(item.features?.[name] ?? 0))), model.artifact.featureNames.map((name) => Number(features[name] ?? 0))];
+                while (sequence.length < 8) sequence.unshift([...sequence[0]]);
+            }
+            const prediction = await predictPythonModel({ module: normalizedModule, modelId: model.artifact.pythonModelId, features, sequence });
             return { probability: prediction.probability, modelKey: model.modelKey, version: model.version, artifactHash: model.artifactHash, engine: "PYTHON_SPECIALIZED", algorithm: prediction.algorithm, componentScores: prediction.explanation?.component_scores || {} };
         } catch (error) {
             console.error(`Python ML inference fallback for ${normalizedModule}:`, error.message);

@@ -96,6 +96,7 @@ const normalizeTelemetrySample = (input = {}, now = new Date()) => {
 
     const deviceId = input.sensorNode?.deviceId ?? input.deviceId;
     const firmwareVersion = input.sensorNode?.firmwareVersion ?? input.firmwareVersion;
+    const linkQuality = input.sensorNode?.linkQuality ?? input.linkQuality;
     const motion = normalizeMotion(input);
     const navigationReference = normalizeNavigationReference(input);
     if (deviceId !== undefined && (!String(deviceId).trim() || String(deviceId).length > 100)) {
@@ -106,10 +107,11 @@ const normalizeTelemetrySample = (input = {}, now = new Date()) => {
         vessel: String(input.vessel),
         ...(eventId ? { eventId } : {}),
         source: enumValue(input.source, "source", SOURCES, "API"),
-        ...(deviceId !== undefined || firmwareVersion !== undefined ? {
+        ...(deviceId !== undefined || firmwareVersion !== undefined || linkQuality !== undefined ? {
             sensorNode: compactObject({
                 deviceId: deviceId === undefined ? undefined : String(deviceId).trim(),
                 firmwareVersion: firmwareVersion === undefined ? undefined : String(firmwareVersion).trim().slice(0, 50),
+                linkQuality: linkQuality === undefined ? undefined : finiteNumber(linkQuality, "sensorNode.linkQuality", { min: 0, max: 100 }),
             }),
         } : {}),
         ...(motion ? { motion } : {}),

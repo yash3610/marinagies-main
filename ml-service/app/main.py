@@ -29,10 +29,13 @@ def models(): return {"models": list_models()}
 async def train(module: str, request: TrainRequest):
     normalized = module.upper()
     if normalized not in FEATURES: raise HTTPException(status_code=400, detail="Unsupported module")
-    if request.sample_count > MAX_SAMPLES: raise HTTPException(status_code=400, detail=f"sample_count exceeds configured maximum {MAX_SAMPLES}")
-    started = time.perf_counter(); result = await run_in_threadpool(train_module, normalized, request.sample_count, request.seed)
+    count = len(request.samples) if request.samples is not None else request.sample_count
+    if count > MAX_SAMPLES: raise HTTPException(status_code=400, detail=f"sample_count exceeds configured maximum {MAX_SAMPLES}")
+    try:
+        started = time.perf_counter(); result = await run_in_threadpool(train_module, normalized, count, request.seed, request.samples)
+    except ValueError as error: raise HTTPException(status_code=400, detail=str(error)) from error
     model_id = f"{normalized.lower()}-{int(time.time())}-{uuid.uuid4().hex[:8]}"; passed = result.metrics["precision"] >= .90 and result.metrics["recall"] >= .85
-    manifest = {"model_id": model_id, "module": normalized, "algorithm": result.bundle["algorithm"], "feature_names": result.bundle["feature_names"], "threshold": result.bundle["threshold"], "dataset_hash": result.dataset_hash, "metrics": result.metrics, "status": "PASSED" if passed else "FAILED", "seed": request.seed, "sample_count": request.sample_count}
+    manifest = {"model_id": model_id, "module": normalized, "algorithm": result.bundle["algorithm"], "feature_names": result.bundle["feature_names"], "threshold": result.bundle["threshold"], "dataset_hash": result.dataset_hash, "metrics": result.metrics, "status": "PASSED" if passed else "FAILED", "seed": request.seed, "sample_count": count, "simulated": result.simulated}
     artifact_hash, _ = save_artifact(model_id, result.bundle, manifest)
     return {**manifest, "artifact_hash": artifact_hash, "training_count": result.training_count, "holdout_count": result.holdout_count, "positive_count": result.positive_count, "negative_count": result.negative_count, "duration_ms": round((time.perf_counter() - started) * 1000)}
 

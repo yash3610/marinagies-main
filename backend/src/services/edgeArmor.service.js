@@ -6,15 +6,28 @@ const { writeAuditLog } = require("./audit.service");
 const { publishIndicator } = require("./threatIntelligence.service");
 const { syncEdgeDeviceAsset } = require("./fleetChoke.service");
 const { inferActiveModel } = require("./mlRuntime.service");
+const { recordObservation } = require("./mlObservation.service");
 const { runtimeFeatures } = require("./mlTraining.service");
 const { observeOperation } = require("./observability.service");
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const riskLevelFor = (score) => score >= 80 ? "CRITICAL" : score >= 50 ? "HIGH" : score >= 20 ? "MEDIUM" : "LOW";
 
+const applyMlDeviceRisk = (analysis, mlInference) => {
+    if (!mlInference) return analysis;
+    analysis.mlInference = mlInference;
+    const corroboratedRisk = analysis.anomalyCodes.length ? Math.round(mlInference.probability * 100) : 0;
+    analysis.riskScore = Math.max(analysis.riskScore, analysis.riskScore >= 50 ? corroboratedRisk : Math.min(corroboratedRisk, 49));
+    analysis.healthScore = 100 - analysis.riskScore;
+    analysis.riskLevel = riskLevelFor(analysis.riskScore);
+    analysis.effectiveStatus = analysis.riskScore >= 50 ? "OFFLINE" : analysis.riskScore >= 20 ? "WARNING" : "ONLINE";
+    analysis.reasons.push(`${mlInference.modelKey} v${mlInference.version} estimated ${(mlInference.probability * 100).toFixed(1)}% compromise probability.`);
+    return analysis;
+};
+
 const evaluateDeviceHealth = ({
     deviceStatus = "ONLINE",
-    signalStrength = 100,
+    signalStrength = null,
     temperature = null,
     reportedFirmware = "unknown",
     approvedFirmware = "unknown",
@@ -32,8 +45,8 @@ const evaluateDeviceHealth = ({
     if (identityMismatch) add(90, "DEVICE_ID_VESSEL_MISMATCH", "The device identifier was used by a different vessel.");
     if (deviceStatus === "OFFLINE" || heartbeatAgeSeconds > 120) add(55, "HEARTBEAT_MISSING", "No valid device heartbeat was received within 120 seconds.");
     else if (deviceStatus === "WARNING") add(25, "DEVICE_REPORTED_WARNING", "The edge node reported a warning state.");
-    if (Number(signalStrength) < 20) add(20, "SIGNAL_CRITICAL", "Telemetry signal strength is below 20%.");
-    else if (Number(signalStrength) < 45) add(10, "SIGNAL_WEAK", "Telemetry signal strength is below 45%.");
+    if (signalStrength != null && Number(signalStrength) < 20) add(20, "SIGNAL_CRITICAL", "Device link quality is below 20%.");
+    else if (signalStrength != null && Number(signalStrength) < 45) add(10, "SIGNAL_WEAK", "Device link quality is below 45%.");
     if (Number.isFinite(Number(temperature)) && Number(temperature) > 70) add(35, "TEMPERATURE_CRITICAL", "Sensor temperature is above 70 C.");
     else if (Number.isFinite(Number(temperature)) && Number(temperature) > 55) add(15, "TEMPERATURE_HIGH", "Sensor temperature is above 55 C.");
     if (approvedFirmware !== "unknown" && reportedFirmware !== "unknown" && approvedFirmware !== reportedFirmware) {
@@ -102,23 +115,19 @@ const processEdgeArmorTelemetry = async ({ telemetry, vessel, io }) => {
     const approvedFirmware = existing?.approvedFirmware || reportedFirmware;
     const healthInput = {
         deviceStatus: activeFault === "HEARTBEAT_LOSS" ? "OFFLINE" : activeFault ? "WARNING" : telemetry.deviceStatus,
-        signalStrength: activeFault === "LOW_SIGNAL" || activeFault === "HEARTBEAT_LOSS" ? (activeFault === "LOW_SIGNAL" ? 8 : 0) : telemetry.gpsSignal,
+        signalStrength: activeFault === "LOW_SIGNAL" || activeFault === "HEARTBEAT_LOSS" ? (activeFault === "LOW_SIGNAL" ? 8 : 0) : telemetry.sensorNode?.linkQuality ?? null,
         temperature: activeFault === "HIGH_TEMPERATURE" ? 82 : telemetry.motion?.temperature,
         reportedFirmware,
         approvedFirmware,
         identityMismatch,
         heartbeatAgeSeconds: activeFault === "HEARTBEAT_LOSS" ? 180 : 0,
+        connectionDeviation: existing?.heartbeatCount > 0 && telemetry.sensorNode?.linkQuality != null && existing.health?.signalStrength != null
+            ? Math.min(1, Math.abs(telemetry.sensorNode.linkQuality - existing.health.signalStrength) / 50) : 0,
     };
     const analysis = evaluateDeviceHealth(healthInput);
-    const mlInference = await inferActiveModel("EDGEARMOR", runtimeFeatures.EDGEARMOR(healthInput), existing?.vessel || vessel._id);
-    if (mlInference) {
-        analysis.mlInference = mlInference;
-        analysis.riskScore = Math.max(analysis.riskScore, Math.round(mlInference.probability * 100));
-        analysis.healthScore = 100 - analysis.riskScore;
-        analysis.riskLevel = riskLevelFor(analysis.riskScore);
-        analysis.effectiveStatus = analysis.riskScore >= 50 ? "OFFLINE" : analysis.riskScore >= 20 ? "WARNING" : "ONLINE";
-        analysis.reasons.push(`${mlInference.modelKey} v${mlInference.version} estimated ${(mlInference.probability * 100).toFixed(1)}% compromise probability.`);
-    }
+    const modelFeatures = runtimeFeatures.EDGEARMOR(healthInput);
+    const mlInference = await inferActiveModel("EDGEARMOR", modelFeatures, existing?.vessel || vessel._id);
+    applyMlDeviceRisk(analysis, mlInference);
     const targetVessel = existing?.vessel || vessel._id;
     const device = await EdgeDevice.findOneAndUpdate(
         { deviceId },
@@ -137,7 +146,7 @@ const processEdgeArmorTelemetry = async ({ telemetry, vessel, io }) => {
                 "health.riskLevel": analysis.riskLevel,
                 "health.reasons": analysis.reasons,
                 "health.anomalyCodes": analysis.anomalyCodes,
-                "health.signalStrength": activeFault === "LOW_SIGNAL" || activeFault === "HEARTBEAT_LOSS" ? (activeFault === "LOW_SIGNAL" ? 8 : 0) : telemetry.gpsSignal,
+                "health.signalStrength": healthInput.signalStrength,
                 "health.temperature": activeFault === "HIGH_TEMPERATURE" ? 82 : telemetry.motion?.temperature ?? null,
                 "health.evaluatedAt": new Date(),
                 "health.mlInference": analysis.mlInference || null,
@@ -148,6 +157,7 @@ const processEdgeArmorTelemetry = async ({ telemetry, vessel, io }) => {
         },
         { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
     );
+    await recordObservation({ module: "EDGEARMOR", vessel: targetVessel, sourceModel: "Telemetry", sourceId: telemetry._id, source: telemetry.source || "API", simulated: telemetry.source === "SIMULATOR", features: modelFeatures, evidence: { anomalyCodes: analysis.anomalyCodes, linkQuality: healthInput.signalStrength, temperature: healthInput.temperature, reportedFirmware: healthInput.reportedFirmware, approvedFirmware: healthInput.approvedFirmware } }).catch((error) => console.error("EdgeArmor ML observation error:", error.message));
     const populated = await EdgeDevice.findById(device._id).populate("vessel", "name vesselId status").lean();
     emitVesselEvent(io, "edge-device:update", populated, targetVessel);
     await syncEdgeDeviceAsset(device, io);
@@ -205,4 +215,4 @@ const startEdgeArmorMonitor = (io) => {
     return timer;
 };
 
-module.exports = { evaluateDeviceHealth, processEdgeArmorTelemetry, applyMockFault, checkStaleDevices, startEdgeArmorMonitor };
+module.exports = { evaluateDeviceHealth, applyMlDeviceRisk, processEdgeArmorTelemetry, applyMockFault, checkStaleDevices, startEdgeArmorMonitor };

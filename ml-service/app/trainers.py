@@ -7,7 +7,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import OneClassSVM
 from xgboost import XGBClassifier
-from .datasets import FEATURES, generate_dataset, make_sequences
+from .datasets import FEATURES, generate_dataset, reviewed_dataset, make_sequences, observed_sequences
 from .neural import train_autoencoder, train_sequence_model
 
 @dataclass
@@ -19,6 +19,7 @@ class TrainingResult:
     holdout_count: int
     positive_count: int
     negative_count: int
+    simulated: bool
 
 def _metrics(labels, probabilities, threshold=.5):
     predictions = (np.asarray(probabilities) >= threshold).astype(int)
@@ -26,13 +27,26 @@ def _metrics(labels, probabilities, threshold=.5):
     specificity = tn / (tn + fp) if tn + fp else 0
     return {"accuracy": float(accuracy_score(labels, predictions)), "precision": float(precision_score(labels, predictions, zero_division=0)), "recall": float(recall_score(labels, predictions, zero_division=0)), "f1": float(f1_score(labels, predictions, zero_division=0)), "specificity": float(specificity), "falsePositiveRate": float(1 - specificity), "confusionMatrix": {"truePositive": int(tp), "trueNegative": int(tn), "falsePositive": int(fp), "falseNegative": int(fn)}}
 
-def train_module(module: str, sample_count: int, seed: int) -> TrainingResult:
-    values, labels, dataset_hash = generate_dataset(module, sample_count, seed)
-    x_train, x_test, y_train, y_test = train_test_split(values, labels, test_size=.25, random_state=seed, stratify=labels)
+def train_module(module: str, sample_count: int, seed: int, samples=None) -> TrainingResult:
+    values, labels, dataset_hash = reviewed_dataset(module, samples) if samples is not None else generate_dataset(module, sample_count, seed)
+    if samples is None:
+        x_train, x_test, y_train, y_test = train_test_split(values, labels, test_size=.25, random_state=seed, stratify=labels)
+    else:
+        split = int(len(values) * .75)
+        x_train, x_test, y_train, y_test = values[:split], values[split:], labels[:split], labels[split:]
+        if len(np.unique(y_train)) < 2 or len(np.unique(y_test)) < 2:
+            raise ValueError("Reviewed observations need both NORMAL and ANOMALOUS labels in the earlier training period and later holdout period")
     scaler = StandardScaler().fit(x_train); train_scaled = scaler.transform(x_train); test_scaled = scaler.transform(x_test)
     if module == "GHOSTTRACE":
         isolation = IsolationForest(n_estimators=180, contamination=.08, random_state=seed).fit(train_scaled[y_train == 0])
-        train_seq = make_sequences(x_train, 8, seed); test_seq = make_sequences(x_test, 8, seed + 1); lstm = train_sequence_model(train_seq, y_train)
+        if samples is None:
+            train_seq = make_sequences(x_train, 8, seed)
+            test_seq = make_sequences(x_test, 8, seed + 1)
+        else:
+            vessels = [str(sample.vessel if hasattr(sample, "vessel") else sample.get("vessel", "")) for sample in samples]
+            all_sequences = observed_sequences(values, vessels, 8)
+            train_seq, test_seq = all_sequences[:split], all_sequences[split:]
+        lstm = train_sequence_model(train_seq, y_train)
         with torch.no_grad(): lstm_prob = torch.sigmoid(lstm(torch.tensor(test_seq, dtype=torch.float32))).numpy()
         raw = -isolation.decision_function(test_scaled); iso_prob = 1 / (1 + np.exp(-8 * raw)); probabilities = .4 * iso_prob + .6 * lstm_prob
         bundle = {"algorithm": "ISOLATION_FOREST_LSTM", "isolation": isolation, "lstm": lstm, "scaler": scaler, "sequence_length": 8, "threshold": .5}
@@ -71,7 +85,8 @@ def train_module(module: str, sample_count: int, seed: int) -> TrainingResult:
         classifier = RandomForestClassifier(n_estimators=220, max_depth=7, class_weight="balanced", random_state=seed).fit(x_train, y_train); probabilities = classifier.predict_proba(x_test)[:, 1]
         bundle = {"algorithm": "RANDOM_FOREST_BEHAVIOR_CLASSIFIER", "classifier": classifier, "threshold": .5}
     bundle.update({"module": module, "feature_names": FEATURES[module], "seed": seed})
-    return TrainingResult(bundle, _metrics(y_test, probabilities, bundle["threshold"]), dataset_hash, len(x_train), len(x_test), int(labels.sum()), int((labels == 0).sum()))
+    contains_simulated = samples is None or any(sample.simulated if hasattr(sample, "simulated") else sample.get("simulated", False) for sample in samples)
+    return TrainingResult(bundle, _metrics(y_test, probabilities, bundle["threshold"]), dataset_hash, len(x_train), len(x_test), int(labels.sum()), int((labels == 0).sum()), contains_simulated)
 
 def predict(bundle: dict, features: dict, sequence=None) -> tuple[float, dict]:
     names = bundle["feature_names"]; row = np.asarray([[float(features.get(name, 0)) for name in names]], dtype=np.float32); module = bundle["module"]

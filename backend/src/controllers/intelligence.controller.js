@@ -4,6 +4,7 @@ const FleetModel = require("../models/FleetModel");
 const VesselModelDeployment = require("../models/VesselModelDeployment");
 const ComplianceReport = require("../models/ComplianceReport");
 const MLTrainingRun = require("../models/MLTrainingRun");
+const MLObservation = require("../models/MLObservation");
 const Vessel = require("../models/Vessel");
 const { vesselScope, canAccessVessel, getAccessibleVesselIds } = require("../utils/dataScope");
 const { publishIndicator, reconcileConfirmedEvidence, syncVesselIndicators } = require("../services/threatIntelligence.service");
@@ -11,6 +12,7 @@ const { buildCandidate, validateCandidate, activateModel, syncVesselModels, roll
 const { TYPES, generateComplianceReport, compliancePdf } = require("../services/compliance.service");
 const { CONFIG, trainModuleModel, predictProbability, registerPythonTrainingResult } = require("../services/mlTraining.service");
 const { configured: pythonMlConfigured, trainPythonModel, predictPythonModel, pythonMlHealth } = require("../services/pythonMlClient.service");
+const { writeAuditLog } = require("../services/audit.service");
 
 const overview = async (req, res) => {
     try {
@@ -52,7 +54,70 @@ const createCandidate = async (req, res) => { try { const model = await buildCan
 const validate = async (req, res) => { try { const existing = await FleetModel.findById(req.params.id); if (!existing) return res.status(404).json({ success: false, message: "Fleet model not found" }); const model = await validateCandidate({ model: existing, precision: req.body.precision, recall: req.body.recall, dataset: req.body.dataset, actor: req.user.userId }); res.json({ success: true, message: `Candidate ${model.status.toLowerCase()}`, model }); } catch (error) { res.status(error.status || 400).json({ success: false, message: error.message }); } };
 const activate = async (req, res) => { try { const existing = await FleetModel.findById(req.params.id); if (!existing) return res.status(404).json({ success: false, message: "Fleet model not found" }); if (existing.artifact?.engine === "PYTHON_SPECIALIZED") { const health = await pythonMlHealth(); if (!health.available) return res.status(503).json({ success: false, message: "Start the Python ML service before activating this model" }); await predictPythonModel({ module: existing.module, modelId: existing.artifact.pythonModelId, features: Object.fromEntries((existing.artifact.featureNames || []).map((name) => [name, 0])) }); } const model = await activateModel({ model: existing, actor: req.user.userId }); res.json({ success: true, message: "Validated fleet model activated and deployment status updated", model }); } catch (error) { res.status(error.status || 400).json({ success: false, message: error.message }); } };
 const rollback = async (req, res) => { try { const deployment = await VesselModelDeployment.findOne({ _id: req.params.id, ...vesselScope(req) }); if (!deployment) return res.status(404).json({ success: false, message: "Deployment not found" }); const result = await rollbackDeployment({ deployment, actor: req.user.userId }); res.locals.auditVesselId = String(result.vessel); res.json({ success: true, message: "Vessel model rolled back", deployment: result }); } catch (error) { res.status(error.status || 400).json({ success: false, message: error.message }); } };
-const trainModel = async (req, res) => { try { const engine = String(req.body.engine || "NODE").toUpperCase(); const module = String(req.body.module || "").toUpperCase(); const sampleCount = Number(req.body.sampleCount ?? 800); const seed = Number(req.body.seed ?? 1701); if (!CONFIG[module]) return res.status(400).json({ success: false, message: "Unsupported ML module" }); if (!Number.isInteger(sampleCount) || sampleCount < 100 || sampleCount > 5000) return res.status(400).json({ success: false, message: "Samples must be an integer from 100 to 5000" }); if (!Number.isSafeInteger(seed)) return res.status(400).json({ success: false, message: "Seed must be an integer" }); let result; if (engine === "PYTHON") { const trained = await trainPythonModel({ module, sampleCount, seed }); result = await registerPythonTrainingResult({ result: trained, actor: req.user.userId }); } else if (engine === "NODE") result = await trainModuleModel({ module, sampleCount, seed, actor: req.user.userId }); else return res.status(400).json({ success: false, message: "engine must be NODE or PYTHON" }); res.locals.auditResourceId = String(result.run._id); res.status(201).json({ success: true, message: result.run.status === "PASSED" ? `${engine} model trained and passed held-out evaluation` : `${engine} model trained but failed deployment thresholds`, ...result }); } catch (error) { res.status(error.status || 400).json({ success: false, message: error.message }); } };
+const listObservations = async (req, res) => {
+    try {
+        const module = String(req.query.module || "GHOSTTRACE").toUpperCase();
+        if (!CONFIG[module]) return res.status(400).json({ success: false, message: "Unsupported ML module" });
+        const filter = { module, ...vesselScope(req) };
+        const accessible = getAccessibleVesselIds(req);
+        const aggregateFilter = accessible === null ? { module } : { module, vessel: { $in: accessible.map((id) => new mongoose.Types.ObjectId(id)) } };
+        const [observations, counts] = await Promise.all([
+            MLObservation.find(filter).sort({ createdAt: -1 }).limit(100).populate("vessel", "name vesselId").populate("reviewedBy", "name").lean(),
+            MLObservation.aggregate([{ $match: aggregateFilter }, { $group: { _id: "$label", count: { $sum: 1 } } }]),
+        ]);
+        res.json({ success: true, observations, counts: Object.fromEntries(counts.map((item) => [item._id || "UNREVIEWED", item.count])) });
+    } catch (error) { res.status(500).json({ success: false, message: error.message }); }
+};
+const labelObservation = async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid observation ID" });
+        const label = String(req.body.label || "").toUpperCase();
+        if (!["NORMAL", "ANOMALOUS"].includes(label)) return res.status(400).json({ success: false, message: "Label must be NORMAL or ANOMALOUS" });
+        const observation = await MLObservation.findById(req.params.id);
+        if (!observation) return res.status(404).json({ success: false, message: "Observation not found" });
+        if (!canAccessVessel(req, observation.vessel)) return res.status(403).json({ success: false, message: "You do not have access to this vessel" });
+        observation.label = label;
+        observation.reviewedBy = req.user.userId;
+        observation.reviewedAt = new Date();
+        observation.reviewNote = String(req.body.note || "").slice(0, 500);
+        await observation.save();
+        await writeAuditLog({ user: req.user.userId, actorRole: req.user.role, vessel: observation.vessel, action: "ML_OBSERVATION_LABELLED", resource: "ML_OBSERVATION", resourceId: String(observation._id), description: `${observation.module} observation reviewed as ${label}`, metadata: { sourceModel: observation.sourceModel, sourceId: String(observation.sourceId), simulated: observation.simulated } });
+        res.locals.auditVesselId = String(observation.vessel);
+        res.json({ success: true, message: "Observation reviewed", observation });
+    } catch (error) { res.status(400).json({ success: false, message: error.message }); }
+};
+const trainModel = async (req, res) => {
+    try {
+        const engine = String(req.body.engine || "NODE").toUpperCase();
+        const module = String(req.body.module || "").toUpperCase();
+        const datasetSource = String(req.body.datasetSource || "SIMULATED").toUpperCase();
+        const sampleCount = Number(req.body.sampleCount ?? 800);
+        const seed = Number(req.body.seed ?? 1701);
+        if (!CONFIG[module]) return res.status(400).json({ success: false, message: "Unsupported ML module" });
+        if (!["SIMULATED", "REVIEWED"].includes(datasetSource)) return res.status(400).json({ success: false, message: "Unsupported dataset source" });
+        if (!Number.isInteger(sampleCount) || sampleCount < 100 || sampleCount > 5000) return res.status(400).json({ success: false, message: "Samples must be an integer from 100 to 5000" });
+        if (!Number.isSafeInteger(seed)) return res.status(400).json({ success: false, message: "Seed must be an integer" });
+        if (datasetSource === "REVIEWED" && engine !== "PYTHON") return res.status(400).json({ success: false, message: "Reviewed observations require the Python engine" });
+        if (datasetSource === "REVIEWED" && !req.user.allVessels) return res.status(403).json({ success: false, message: "Fleet-wide reviewed training requires all-vessel access" });
+        let samples;
+        if (datasetSource === "REVIEWED") {
+            const observations = await MLObservation.find({ module, label: { $in: ["NORMAL", "ANOMALOUS"] } }).sort({ createdAt: -1 }).limit(sampleCount).lean();
+            const positive = observations.filter((item) => item.label === "ANOMALOUS").length;
+            if (observations.length < 100 || positive < 20 || observations.length - positive < 20) {
+                return res.status(409).json({ success: false, message: "Reviewed training needs at least 100 labelled observations, including 20 NORMAL and 20 ANOMALOUS" });
+            }
+            samples = observations.reverse().map((item) => ({ features: item.features, label: item.label === "ANOMALOUS" ? 1 : 0, simulated: item.simulated, vessel: String(item.vessel) }));
+        }
+        let result;
+        if (engine === "PYTHON") {
+            const trained = await trainPythonModel({ module, sampleCount, seed, samples });
+            result = await registerPythonTrainingResult({ result: trained, actor: req.user.userId });
+        } else if (engine === "NODE") result = await trainModuleModel({ module, sampleCount, seed, actor: req.user.userId });
+        else return res.status(400).json({ success: false, message: "engine must be NODE or PYTHON" });
+        res.locals.auditResourceId = String(result.run._id);
+        res.status(201).json({ success: true, message: result.run.status === "PASSED" ? `${engine} model trained and passed held-out evaluation` : `${engine} model trained but failed deployment thresholds`, ...result });
+    } catch (error) { res.status(error.status || 400).json({ success: false, message: error.message }); }
+};
 const previewInference = async (req, res) => { try { const model = await FleetModel.findById(req.params.id).lean(); if (!model?.artifact) return res.status(404).json({ success: false, message: "Trained model artifact not found" }); if (model.artifact.engine === "PYTHON_SPECIALIZED") { const prediction = await predictPythonModel({ module: model.module, modelId: model.artifact.pythonModelId, features: req.body.features || {}, sequence: req.body.sequence }); return res.json({ success: true, modelKey: model.modelKey, version: model.version, ...prediction }); } const probability = predictProbability(model.artifact, req.body.features || {}); res.json({ success: true, module: model.module, modelKey: model.modelKey, version: model.version, probability, classification: probability >= model.artifact.threshold ? "ANOMALOUS" : "NORMAL", threshold: model.artifact.threshold }); } catch (error) { res.status(error.status || 400).json({ success: false, message: error.message }); } };
 const mlHealth = async (req, res) => res.json({ success: true, ...(await pythonMlHealth()) });
 
@@ -78,4 +143,4 @@ const downloadReport = async (req, res) => {
     } catch (error) { res.status(400).json({ success: false, message: error.message }); }
 };
 
-module.exports = { overview, createIndicator, reconcile, syncVessel, createCandidate, validate, activate, rollback, trainModel, previewInference, mlHealth, generateReport, downloadReport };
+module.exports = { overview, createIndicator, reconcile, syncVessel, createCandidate, validate, activate, rollback, listObservations, labelObservation, trainModel, previewInference, mlHealth, generateReport, downloadReport };

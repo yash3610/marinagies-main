@@ -10,6 +10,7 @@ const { emitVesselEvent } = require("./realtime.service");
 const { writeAuditLog } = require("./audit.service");
 const { appendIncidentEventSafely } = require("./incidentTimeline.service");
 const { inferActiveModel } = require("./mlRuntime.service");
+const { recordObservation } = require("./mlObservation.service");
 const { runtimeFeatures } = require("./mlTraining.service");
 const { observeOperation } = require("./observability.service");
 
@@ -81,6 +82,16 @@ const analyzeAttackSequence = (inputEvents) => {
                 : "Review the timeline and isolate the source if additional attack stages appear.",
         },
     };
+};
+
+const applyMlAttackRisk = (analysis, mlInference) => {
+    if (!analysis || !mlInference) return analysis;
+    analysis.mlInference = mlInference;
+    analysis.confidence = Math.max(analysis.confidence, Math.round(mlInference.probability * 100));
+    analysis.confidenceLevel = analysis.confidence >= 80 ? "HIGH" : analysis.confidence >= 55 ? "MEDIUM" : "LOW";
+    if (mlInference.probability >= 0.7 && analysis.stages.length === STAGE_ORDER.length && analysis.medianIntervalMs > 0 && analysis.medianIntervalMs < 45000) analysis.classification = "AUTONOMOUS_SUSPECTED";
+    analysis.explanation.whatCausedIt += ` Active ${mlInference.modelKey} v${mlInference.version} produced ${(mlInference.probability * 100).toFixed(1)}% autonomous-attack probability.`;
+    return analysis;
 };
 
 const isolateSource = async ({ vesselId, sourceIp, sequence }) => {
@@ -189,14 +200,10 @@ const ingestAgentWatchEvent = async (input, io) => {
     }).sort({ timestamp: 1 }).limit(100).lean();
     const analysis = analyzeAttackSequence(candidateEvents);
     if (analysis) {
-        const mlInference = await inferActiveModel("AGENTWATCH", runtimeFeatures.AGENTWATCH(analysis), vessel._id);
-        if (mlInference) {
-            analysis.mlInference = mlInference;
-            analysis.confidence = Math.max(analysis.confidence, Math.round(mlInference.probability * 100));
-            analysis.confidenceLevel = analysis.confidence >= 80 ? "HIGH" : analysis.confidence >= 55 ? "MEDIUM" : "LOW";
-            if (mlInference.probability >= 0.7 && analysis.stages.length >= 3) analysis.classification = "AUTONOMOUS_SUSPECTED";
-            analysis.explanation.whatCausedIt += ` Active ${mlInference.modelKey} v${mlInference.version} produced ${(mlInference.probability * 100).toFixed(1)}% autonomous-attack probability.`;
-        }
+        const modelFeatures = runtimeFeatures.AGENTWATCH(analysis);
+        const mlInference = await inferActiveModel("AGENTWATCH", modelFeatures, vessel._id);
+        applyMlAttackRisk(analysis, mlInference);
+        await recordObservation({ module: "AGENTWATCH", vessel: vessel._id, sourceModel: "AgentWatchEvent", sourceId: event._id, source: input.simulated ? "SIMULATOR" : "SECURITY_EVENT", simulated: Boolean(input.simulated), features: modelFeatures, evidence: { eventCount: analysis.events.length, stages: analysis.stages, medianIntervalMs: analysis.medianIntervalMs, classification: analysis.classification } }).catch((error) => console.error("AgentWatch ML observation error:", error.message));
     }
     const sequence = analysis && analysis.events.length >= 5
         ? await createSequenceResponse({ analysis, vessel, sourceIp, sourceDevice: event.sourceDevice, io })
@@ -218,4 +225,4 @@ const processAgentWatchNetworkEvent = (networkEvent, io) => {
     }, io).catch((error) => console.error("AgentWatch network correlation error:", error.message));
 };
 
-module.exports = { STAGE_ORDER, KIND_TO_STAGE, MITRE_MAP, median, analyzeAttackSequence, isolateSource, ingestAgentWatchEvent, processAgentWatchNetworkEvent };
+module.exports = { STAGE_ORDER, KIND_TO_STAGE, MITRE_MAP, median, analyzeAttackSequence, applyMlAttackRisk, isolateSource, ingestAgentWatchEvent, processAgentWatchNetworkEvent };

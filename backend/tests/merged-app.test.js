@@ -17,17 +17,18 @@ const { analyzeGhostTrace } = require("../src/services/ghostTrace.service");
 const { evaluateDigitalTwin } = require("../src/services/navigationResponse.service");
 const { createTextPdf } = require("../src/services/pdf.service");
 const { inferredTimeline } = require("../src/services/incidentReport.service");
-const { evaluateDeviceHealth } = require("../src/services/edgeArmor.service");
+const { evaluateDeviceHealth, applyMlDeviceRisk } = require("../src/services/edgeArmor.service");
 const { scoreUnknownDomain, evaluateSegmentation } = require("../src/services/netGuard.service");
-const { analyzeAttackSequence } = require("../src/services/agentWatch.service");
+const { analyzeAttackSequence, applyMlAttackRisk } = require("../src/services/agentWatch.service");
 const { calculateSupplierRisk, buildWhatIfScenario } = require("../src/services/fleetChoke.service");
 const { scoreDistressSignal } = require("../src/services/sarVerify.service");
-const { scoreRemoteCommand } = require("../src/services/rocShield.service");
+const { scoreRemoteCommand, applyMlCommandRisk } = require("../src/services/rocShield.service");
 const { generateSecret, generateTotp, verifyTotp } = require("../src/services/totp.service");
 const { analyzeFileActivity, encryptPayload, decryptPayload } = require("../src/services/recoveryShield.service");
 const { fingerprintFor } = require("../src/services/threatIntelligence.service");
 const { hashContent } = require("../src/services/compliance.service");
-const { generateDataset, trainLogisticRegression, evaluateArtifact, predictProbability } = require("../src/services/mlTraining.service");
+const { generateDataset, trainLogisticRegression, evaluateArtifact, predictProbability, runtimeFeatures } = require("../src/services/mlTraining.service");
+const { normalizeFeatures } = require("../src/services/mlObservation.service");
 const { findDangerousKey } = require("../src/middleware/platform.middleware");
 const { observeOperation, snapshot: observabilitySnapshot, prometheus } = require("../src/services/observability.service");
 const { MODES, SEVERITY_PRIORITY, RETENTION_MS, syncBatchLimitForMode } = require("../src/services/connectivity.service");
@@ -390,6 +391,45 @@ test("ML training uses reproducible labelled data and an unseen holdout evaluati
   assert.ok(metrics.recall>=0.85);
   assert.equal(metrics.confusionMatrix.truePositive+metrics.confusionMatrix.trueNegative+metrics.confusionMatrix.falsePositive+metrics.confusionMatrix.falseNegative,100);
   assert.ok(predictProbability(artifact,{deadReckoning:.95,impossibleSpeed:.9,physicalMotionMismatch:.95,aisCrossReference:.9,headingMismatch:.8,speedMismatch:.8})>predictProbability(artifact,{deadReckoning:.05,impossibleSpeed:.02,physicalMotionMismatch:.03,aisCrossReference:.04,headingMismatch:.08,speedMismatch:.05}));
+});
+
+test("EdgeArmor uses device link evidence and ML observations reject incomplete features", () => {
+  const sample=normalizeTelemetrySample({vessel:"507f1f77bcf86cd799439011",latitude:18.94,longitude:72.835,gpsSignal:3,sensorNode:{deviceId:"EDGE-1",linkQuality:96}});
+  assert.equal(sample.sensorNode.linkQuality,96);
+  assert.equal(evaluateDeviceHealth({signalStrength:sample.sensorNode.linkQuality}).riskScore,0);
+  assert.equal(runtimeFeatures.EDGEARMOR({deviceStatus:"ONLINE",signalStrength:null,temperature:null,reportedFirmware:"unknown",approvedFirmware:"unknown"}).signalAnomaly,0);
+  assert.throws(()=>normalizeTelemetrySample({vessel:"507f1f77bcf86cd799439011",latitude:18.94,longitude:72.835,sensorNode:{deviceId:"EDGE-1",linkQuality:101}}));
+  assert.throws(()=>normalizeFeatures("EDGEARMOR",{heartbeatAnomaly:0}));
+});
+
+test("ML scores retain device, attack-sequence and command safety gates", () => {
+  const inference={modelKey:"TEST_MODEL",version:1,probability:.99};
+  const healthy=evaluateDeviceHealth({deviceStatus:"ONLINE",signalStrength:95,temperature:35});
+  applyMlDeviceRisk(healthy,inference);
+  assert.equal(healthy.effectiveStatus,"ONLINE");
+  const suspicious=evaluateDeviceHealth({deviceStatus:"WARNING",signalStrength:30,temperature:60});
+  applyMlDeviceRisk(suspicious,inference);
+  assert.equal(suspicious.effectiveStatus,"OFFLINE");
+  const start=Date.parse("2026-01-01T00:00:00Z");
+  const events=["RECON","CREDENTIAL_ATTACK","LATERAL_MOVEMENT","EXFILTRATION"].map((stage,index)=>({stage,eventKind:["NETWORK_SCAN","AUTH_FAILURE","PRIVILEGE_ESCALATION","EXFILTRATION"][index],timestamp:new Date(start+index*60000)}));
+  const incomplete=analyzeAttackSequence(events.slice(0,3));
+  applyMlAttackRisk(incomplete,inference);
+  assert.notEqual(incomplete.classification,"AUTONOMOUS_SUSPECTED");
+  const humanPaced=analyzeAttackSequence(events);
+  applyMlAttackRisk(humanPaced,inference);
+  assert.notEqual(humanPaced.classification,"AUTONOMOUS_SUSPECTED");
+  const fast=analyzeAttackSequence(events.map((event,index)=>({...event,timestamp:new Date(start+index*1000)})));
+  applyMlAttackRisk(fast,inference);
+  assert.equal(fast.classification,"AUTONOMOUS_SUSPECTED");
+  const input={type:"SET_SPEED",parameters:{speed:12},issuedAt:new Date("2026-01-01T10:00:00Z"),channelAuthenticated:true};
+  const baseline={totalCommands:20,commandTypeCounts:{SET_SPEED:10},hourCounts:{"10":5}};
+  const authorized=scoreRemoteCommand({input,operatorRole:"ROC_OPERATOR",baseline,vesselState:{status:"ONLINE"}});
+  applyMlCommandRisk(authorized,inference);
+  assert.equal(authorized.decision,"HOLD");
+  assert.equal(authorized.status,"PENDING_APPROVAL");
+  const unauthorized=scoreRemoteCommand({input:{...input,channelAuthenticated:false},operatorRole:"ROC_OPERATOR",baseline,vesselState:{status:"ONLINE"}});
+  applyMlCommandRisk(unauthorized,inference);
+  assert.equal(unauthorized.decision,"BLOCK");
 });
 
 test("platform hardening rejects operator injection and exports bounded metrics", () => {

@@ -22,6 +22,9 @@ const MLLab = () => {
     const [modules, setModules] = useState([]);
     const [module, setModule] = useState("GHOSTTRACE");
     const [engine, setEngine] = useState("NODE");
+    const [datasetSource, setDatasetSource] = useState("SIMULATED");
+    const [observations, setObservations] = useState([]);
+    const [observationCounts, setObservationCounts] = useState({});
     const [pythonHealth, setPythonHealth] = useState({ configured: false, available: false });
     const [sampleCount, setSampleCount] = useState("800");
     const [seed, setSeed] = useState("1701");
@@ -35,9 +38,10 @@ const MLLab = () => {
 
     const load = useCallback(async () => {
         setLoading(true);
-        const [overview, health] = await Promise.allSettled([
+        const [overview, health, observationResult] = await Promise.allSettled([
             api.get("/intelligence"),
             api.get("/intelligence/ml/health"),
+            api.get("/intelligence/ml/observations", { params: { module } }),
         ]);
         if (overview.status === "fulfilled") {
             const data = overview.value.data || {};
@@ -53,8 +57,15 @@ const MLLab = () => {
             setError(overview.reason?.response?.data?.message || "Could not load training runs and model registry.");
         }
         setPythonHealth(health.status === "fulfilled" ? health.value.data : { configured: false, available: false });
+        if (observationResult.status === "fulfilled") {
+            setObservations(observationResult.value.data?.observations || []);
+            setObservationCounts(observationResult.value.data?.counts || {});
+        } else {
+            setObservations([]);
+            setObservationCounts({});
+        }
         setLoading(false);
-    }, []);
+    }, [module]);
 
     useEffect(() => {
         const timer = window.setTimeout(load, 0);
@@ -87,7 +98,7 @@ const MLLab = () => {
         if (!Number.isInteger(count) || count < 100 || count > 5000) return setError("Samples must be a whole number from 100 to 5000.");
         if (!Number.isSafeInteger(numericSeed) || seed === "") return setError("Seed must be a whole number.");
         if (engine === "PYTHON" && !pythonHealth.available) return setError("Start and configure the Python ML service first, or choose Node baseline.");
-        perform("train", () => api.post("/intelligence/ml/train", { module, engine, sampleCount: count, seed: numericSeed }), "Training finished.");
+        perform("train", () => api.post("/intelligence/ml/train", { module, engine, datasetSource, sampleCount: count, seed: numericSeed }), "Training finished.");
     };
 
     const preview = async () => {
@@ -124,21 +135,28 @@ const MLLab = () => {
                 <div><h2 className="text-base font-semibold text-white">1. Train and evaluate</h2><p className="mt-1 text-xs text-slate-400">75% training data · 25% unseen holdout · precision ≥ 90% and recall ≥ 85% to validate</p></div>
                 <span className={`rounded-full border px-3 py-1 text-[10px] font-semibold ${pythonHealth.available ? statusClass("ACTIVE") : statusClass("PENDING")}`}>Python specialized: {pythonHealth.available ? "online" : "offline"}</span>
             </div>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_.7fr_.7fr_auto] xl:items-end">
-                <Field label="Engine"><DarkSelect aria-label="Training engine" value={engine} onChange={(event) => setEngine(event.target.value)} className={inputClass}><option value="NODE">Node baseline</option><option value="PYTHON" disabled={!pythonHealth.available}>Python specialized</option></DarkSelect></Field>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_.7fr_.7fr_auto] xl:items-end">
+                <Field label="Engine"><DarkSelect aria-label="Training engine" value={engine} onChange={(event) => { setEngine(event.target.value); if (event.target.value === "NODE") setDatasetSource("SIMULATED"); }} className={inputClass}><option value="NODE">Node baseline</option><option value="PYTHON" disabled={!pythonHealth.available}>Python specialized</option></DarkSelect></Field>
                 <Field label="Module"><DarkSelect aria-label="Detection module" value={module} onChange={(event) => setModule(event.target.value)} className={inputClass}>{modules.map((item) => <option key={item} value={item}>{item}</option>)}</DarkSelect></Field>
+                <Field label="Dataset"><DarkSelect aria-label="Training dataset" value={datasetSource} onChange={(event) => setDatasetSource(event.target.value)} className={inputClass}><option value="SIMULATED">Generated simulation</option><option value="REVIEWED" disabled={engine !== "PYTHON"}>Reviewed observations</option></DarkSelect></Field>
                 <Field label="Samples"><input aria-label="Training samples" type="number" min="100" max="5000" step="1" value={sampleCount} onChange={(event) => setSampleCount(event.target.value)} className={inputClass} /></Field>
                 <Field label="Seed"><input aria-label="Reproducible seed" type="number" step="1" value={seed} onChange={(event) => setSeed(event.target.value)} className={inputClass} /></Field>
                 {canManage && <button type="button" disabled={Boolean(busy) || loading} onClick={train} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-teal-300/30 bg-teal-400/15 px-4 text-xs font-semibold text-teal-100 transition hover:bg-teal-400/25 disabled:opacity-50"><Play className="h-4 w-4" />{busy === "train" ? "Training..." : "Train + evaluate"}</button>}
             </div>
             {!pythonHealth.available && <p className="mt-3 text-xs text-slate-400">Node baseline is ready. Python models require the local ML service and matching service key.</p>}
+            {datasetSource === "REVIEWED" && <p className="mt-3 text-xs text-slate-400">Training uses the newest reviewed observations for this module; the later 25% are held out. At least 100 labels, including 20 of each class, are required. Both periods need both classes. Runs containing simulated observations stay marked simulated.</p>}
+        </section>
+
+        <section className="rounded-2xl border border-[#2a4856] bg-[#102333] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold text-white">Review incoming observations</h2><p className="mt-1 text-xs text-slate-400">Labels come from analyst review, never from the detector's own prediction.</p></div><p className="text-xs text-slate-300">{observationCounts.NORMAL || 0} normal · {observationCounts.ANOMALOUS || 0} anomalous · {observationCounts.UNREVIEWED || 0} unreviewed</p></div>
+            {!observations.length ? <p className="mt-4 rounded-xl border border-dashed border-[#355465] p-5 text-center text-xs text-slate-400">No {module} observations yet. New telemetry and security events will appear here.</p> : <div className="marine-scrollbar mt-4 max-h-80 space-y-2 overflow-y-auto">{observations.map((item) => <div key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2a4856] bg-[#091827] p-3"><div className="min-w-0"><p className="text-xs font-semibold text-slate-100">{item.vessel?.name || "Vessel"} · {item.sourceModel} · {item.simulated ? "Simulated" : "Operational"}</p><p className="mt-1 text-[10px] text-slate-400">{dateTime(item.createdAt)} · {String(item.sourceId).slice(-8)} · {Object.entries(item.features || {}).map(([name, value]) => `${name}: ${Number(value).toFixed(2)}`).join(" · ")}</p><p className="mt-1 text-[10px] text-teal-100/70">Evidence: {Object.entries(item.evidence || {}).map(([name, value]) => `${name}: ${Array.isArray(value) ? value.join(", ") : value ?? "unknown"}`).join(" · ") || "No summary available"}</p></div><div className="flex items-center gap-2"><Badge status={item.label || "UNREVIEWED"} />{canManage && <><button type="button" disabled={Boolean(busy)} onClick={() => perform(`label-${item._id}`, () => api.patch(`/intelligence/ml/observations/${item._id}/label`, { label: "NORMAL" }), "Observation reviewed.")} className="rounded-lg border border-emerald-400/25 px-2 py-1 text-[10px] text-emerald-200 disabled:opacity-40">Normal</button><button type="button" disabled={Boolean(busy)} onClick={() => perform(`label-${item._id}`, () => api.patch(`/intelligence/ml/observations/${item._id}/label`, { label: "ANOMALOUS" }), "Observation reviewed.")} className="rounded-lg border border-amber-400/25 px-2 py-1 text-[10px] text-amber-200 disabled:opacity-40">Anomalous</button></>}</div></div>)}</div>}
         </section>
 
         <div className="grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
             <section className="overflow-hidden rounded-2xl border border-[#2a4856] bg-[#102333]">
                 <div className="flex items-center gap-2 border-b border-[#2a4856] bg-[#152b3a] px-5 py-4"><Clock3 className="h-4 w-4 text-teal-300" /><h2 className="text-sm font-semibold text-white">2. Training runs</h2><span className="ml-auto text-xs text-slate-400">{runs.length} recent</span></div>
                 {!runs.length ? <p className="p-8 text-center text-sm text-slate-400">No runs yet. Configure the training job above.</p> : <div className="max-h-[32rem] divide-y divide-[#2a4856] overflow-y-auto marine-scrollbar">{runs.map((item) => <article key={item._id} className="p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex min-w-0 items-start gap-2.5">{item.status === "PASSED" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />}<div className="min-w-0"><p className="text-sm font-semibold text-slate-100">{item.module} <span className="font-normal text-slate-400">· {item.algorithm || "Node baseline"}</span></p><p className="mt-1 text-[11px] text-slate-400">{item.dataset?.sampleCount} simulated samples · {item.dataset?.trainingCount} train / {item.dataset?.holdoutCount} holdout · seed {item.seed}</p></div></div><Badge status={item.status} /></div>
+                    <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex min-w-0 items-start gap-2.5">{item.status === "PASSED" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />}<div className="min-w-0"><p className="text-sm font-semibold text-slate-100">{item.module} <span className="font-normal text-slate-400">· {item.algorithm || "Node baseline"}</span></p><p className="mt-1 text-[11px] text-slate-400">{item.dataset?.sampleCount} {item.dataset?.simulated ? "simulated / mixed" : "reviewed operational"} samples · {item.dataset?.trainingCount} train / {item.dataset?.holdoutCount} holdout · seed {item.seed}</p></div></div><Badge status={item.status} /></div>
                     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"><Metric label="Precision" value={metric(item.metrics?.precision)} /><Metric label="Recall" value={metric(item.metrics?.recall)} /><Metric label="F1" value={metric(item.metrics?.f1)} /><Metric label="Accuracy" value={metric(item.metrics?.accuracy)} /></div>
                     <p className="mt-2 text-[10px] text-slate-500">{dateTime(item.createdAt)} · {item.durationMs} ms · Dataset SHA-256 {item.dataset?.hash?.slice(0, 12) || "--"}…</p>
                 </article>)}</div>}
@@ -183,7 +201,7 @@ const MLLab = () => {
             </section>
         </div>}
 
-        <div className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-xs leading-5 text-amber-100"><Beaker className="mt-0.5 h-4 w-4 shrink-0" /><p>Training uses simulated labelled data. Holdout metrics measure this dataset only; real maritime performance requires labelled vessel trials. The deterministic detectors remain active as a safety fallback.</p></div>
+        <div className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-xs leading-5 text-amber-100"><Beaker className="mt-0.5 h-4 w-4 shrink-0" /><p>Generated training is simulated. Reviewed training uses analyst-labelled observations and retains a simulated marker whenever any source event was simulated. Holdout metrics describe only the selected dataset; real maritime performance needs independent vessel trials. Deterministic checks remain active.</p></div>
     </div>;
 };
 

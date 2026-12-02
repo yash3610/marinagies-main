@@ -86,7 +86,7 @@ const simulateTelemetry = async (io) => {
                 deviceStatus: previous.deviceStatus || "ONLINE",
                 engineTemperature: clamp(randomChange(previous.engineTemperature || 70, 1.5), -100, 300),
                 fuelLevel: clamp((previous.fuelLevel ?? 100) - Math.random() * 0.03, 0, 100),
-                sensorNode: { deviceId: `SIM-ESP32-${vessel.vesselId}`, firmwareVersion: "simulator" },
+                sensorNode: { deviceId: `SIM-ESP32-${vessel.vesselId}`, firmwareVersion: "simulator", linkQuality: clamp(randomChange(previous.sensorNode?.linkQuality ?? 95, 2), 0, 100) },
                 motion: {
                     accelerometer: { x: speed > 0.5 ? 0.05 : 0, y: 0.02, z: 1 },
                     gyroscope: { x: 0, y: 0, z: speed > 0.5 ? 0.4 : 0 },

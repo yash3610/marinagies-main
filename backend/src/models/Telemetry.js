@@ -87,6 +87,7 @@ const telemetrySchema = new mongoose.Schema(
         sensorNode: {
             deviceId: { type: String, trim: true, maxlength: 100 },
             firmwareVersion: { type: String, trim: true, maxlength: 50 },
+            linkQuality: { type: Number, min: 0, max: 100 },
         },
 
         motion: {

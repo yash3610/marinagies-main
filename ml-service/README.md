@@ -32,3 +32,13 @@ ml-service/.venv/Scripts/python -m uvicorn app.main:app --app-dir ml-service --p
 Windows Application Control may block locally installed Python native libraries. If that happens, use Docker. Local Python setup does not generate or synchronize the service key for you.
 
 Artifacts are intentionally ignored by Git. Dataset and artifact hashes, evaluation metrics, model cards and deployment versions are stored by the Node backend in MongoDB.
+
+## Operational data flow
+
+GhostTrace, EdgeArmor, AgentWatch and ROCShield run their deterministic checks on incoming telemetry, security events and remote commands. If a model is active for that vessel, the backend sends the same normalized feature snapshot to this service for inference. The prediction and model provenance are saved with the detection record; the normal module workflow creates any alert, incident, audit entry or dashboard event. If this service is unavailable, the deterministic checks remain active.
+
+Each new module event also creates an unlabelled ML observation in MongoDB. Analysts review and label observations as `NORMAL` or `ANOMALOUS` in ML Training Lab. `Reviewed observations` training requires at least 100 labels and 20 of each class. The newest 25% by time form the untouched holdout period; both periods need both classes. The model card and training run retain whether any input came from the simulator. A detector's own verdict is never used as its training label.
+
+For reviewed GhostTrace training, LSTM windows contain earlier observations from the same vessel. Live inference sends the latest seven stored observations plus the current sample. Short histories are padded with the earliest available sample. Generated simulation training still uses synthetic sequence windows and remains marked simulated.
+
+For EdgeArmor, `sensorNode.linkQuality` (0–100) is the device link signal. `gpsSignal` is only a GPS receiver signal and is not used as device link quality. The simulator supplies a link-quality value; physical devices may send this field later.
