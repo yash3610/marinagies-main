@@ -4,6 +4,7 @@ const {
     login,
     register,
     getMe,
+    updateProfile,
     refresh,
     logout,
 } = require("../controllers/auth.controller");
@@ -30,5 +31,6 @@ router.post("/logout", auditAction("LOGOUT", "AUTHENTICATION"), logout);
 
 // GET /api/auth/me
 router.get("/me", authenticate, getMe);
+router.patch("/profile", authenticate, auditAction("PROFILE_UPDATE", "USER"), updateProfile);
 
 module.exports = router;

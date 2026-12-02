@@ -328,32 +328,34 @@ const Users = () => {
     }
 
     return (
-        <div className="space-y-4 pb-6">
+        <div className="mx-auto w-full max-w-[1500px] space-y-6 pb-8">
 
             {/* ================================================= */}
             {/* HEADER */}
             {/* ================================================= */}
 
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex flex-col gap-4 rounded-2xl border border-white/[0.06] bg-gradient-to-r from-[#102333] to-[#0b1927] p-5 shadow-[0_18px_48px_rgba(0,0,0,.16)] sm:p-6 lg:flex-row lg:items-center lg:justify-between">
 
-                <div>
-                    <div className="flex items-center gap-2">
-                        <UsersIcon className="w-5 h-5 text-cyan-400" />
+                <div className="flex items-center gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/20 bg-cyan-400/10 shadow-[0_0_25px_rgba(34,211,238,.08)]">
+                        <UsersIcon className="h-5 w-5 text-cyan-300" />
+                    </div>
+                    <div>
 
-                        <h1 className="text-xl font-semibold text-white">
+                        <h1 className="text-2xl font-semibold tracking-tight text-white">
                             Users
                         </h1>
-                    </div>
 
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="mt-1 text-sm text-slate-400">
                         Manage MARINEAEGIS platform users and access roles
                     </p>
+                    </div>
                 </div>
 
                 <button
                     type="button"
                     onClick={openAddUser}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold transition shadow-lg shadow-cyan-500/10"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-cyan-300/25 bg-cyan-400/90 px-5 text-sm font-semibold text-[#041019] shadow-[0_10px_30px_rgba(34,211,238,.14)] transition hover:bg-cyan-300"
                 >
                     <UserPlus className="w-4 h-4" />
                     Add User
@@ -387,7 +389,7 @@ const Users = () => {
             {/* STATS */}
             {/* ================================================= */}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
                 <UserStat
                     title="Total Users"
@@ -426,13 +428,13 @@ const Users = () => {
             {/* USERS PANEL */}
             {/* ================================================= */}
 
-            <section className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+            <section className="overflow-hidden rounded-2xl border border-[#294251] bg-[#0c1b2a] shadow-[0_20px_55px_rgba(0,0,0,.18)]">
 
                 {/* FILTER BAR */}
 
-                <div className="p-4 border-b border-slate-800">
+                <div className="border-b border-[#294251] bg-[#102333] p-5">
 
-                    <div className="flex flex-col xl:flex-row gap-3">
+                    <div className="flex flex-col gap-3 xl:flex-row">
 
                         {/* SEARCH */}
 
@@ -448,7 +450,7 @@ const Users = () => {
                                     )
                                 }
                                 placeholder="Search by name or email..."
-                                className="w-full h-10 pl-10 pr-4 rounded-lg border border-slate-800 bg-slate-950 text-xs text-slate-200 placeholder:text-slate-600 outline-none focus:border-cyan-500/50 transition"
+                                className="h-11 w-full rounded-xl border border-[#355465] bg-[#071421] pl-10 pr-4 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-400/10"
                             />
                         </div>
 
@@ -514,7 +516,7 @@ const Users = () => {
                     <table className="w-full min-w-[900px]">
 
                         <thead>
-                            <tr className="border-b border-slate-800 bg-slate-950/40">
+                            <tr className="border-b border-[#294251] bg-[#081522]">
 
                                 <TableHead>
                                     User
@@ -591,8 +593,8 @@ const Users = () => {
 
                 {/* FOOTER */}
 
-                <div className="px-4 py-3 border-t border-slate-800 flex items-center justify-between">
-                    <span className="text-[10px] text-slate-600">
+                <div className="flex items-center justify-between border-t border-[#294251] bg-[#0a1825] px-5 py-4">
+                    <span className="text-xs text-slate-500">
                         Showing{" "}
                         <span className="text-slate-400">
                             {filteredUsers.length}
@@ -604,7 +606,7 @@ const Users = () => {
                         users
                     </span>
 
-                    <span className="text-[9px] text-slate-700">
+                    <span className="text-[10px] uppercase tracking-[0.14em] text-slate-600">
                         MARINEAEGIS Access Management
                     </span>
                 </div>
@@ -645,20 +647,20 @@ const UserStat = ({
     iconColor,
 }) => {
     return (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-4">
+        <div className="rounded-2xl border border-[#294251] bg-gradient-to-br from-[#132737] to-[#0c1b2a] p-5 shadow-[0_14px_38px_rgba(0,0,0,.12)]">
             <div className="flex items-center justify-between">
                 <div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs font-medium text-slate-400">
                         {title}
                     </p>
 
-                    <p className="text-2xl font-semibold text-white mt-1">
+                    <p className="mt-2 text-3xl font-semibold tracking-tight text-white">
                         {value}
                     </p>
                 </div>
 
                 <div
-                    className={`w-11 h-11 rounded-full ${iconBg} flex items-center justify-center`}
+                    className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.05] ${iconBg}`}
                 >
                     <Icon
                         className={`w-5 h-5 ${iconColor}`}
@@ -679,7 +681,7 @@ const TableHead = ({
 }) => {
     return (
         <th
-            className={`px-4 py-3 text-[9px] uppercase tracking-wider text-slate-600 font-medium ${align === "right"
+            className={`px-5 py-3.5 text-[10px] uppercase tracking-[0.14em] text-slate-500 font-semibold ${align === "right"
                 ? "text-right"
                 : "text-left"
                 }`}
@@ -752,28 +754,28 @@ const UserRow = ({
     }, [isMenuOpen, setMenuUser]);
 
     return (
-        <tr className="border-b border-slate-800/70 hover:bg-slate-800/20 transition">
+        <tr className="border-b border-[#203847] transition hover:bg-cyan-300/[0.025]">
 
             {/* USER */}
 
-            <td className="px-4 py-4">
-                <div className="flex items-center gap-3">
+            <td className="px-5 py-5">
+                <div className="flex items-center gap-3.5">
 
-                    <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center shrink-0">
-                        <span className="text-xs font-semibold text-cyan-400">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/10">
+                        <span className="text-sm font-semibold text-cyan-300">
                             {getInitials(user.name)}
                         </span>
                     </div>
 
                     <div className="min-w-0">
-                        <p className="text-xs font-medium text-slate-200 truncate">
+                        <p className="truncate text-sm font-semibold text-slate-100">
                             {user.name}
                         </p>
 
                         <div className="flex items-center gap-1.5 mt-1">
                             <Mail className="w-3 h-3 text-slate-700" />
 
-                            <p className="text-[9px] text-slate-600 truncate">
+                            <p className="truncate text-[11px] text-slate-500">
                                 {user.email}
                             </p>
                         </div>
@@ -783,20 +785,20 @@ const UserRow = ({
 
             {/* ROLE */}
 
-            <td className="px-4 py-4">
+            <td className="px-5 py-5">
                 <RoleBadge role={user.role} />
             </td>
 
             {/* STATUS */}
 
-            <td className="px-4 py-4">
+            <td className="px-5 py-5">
                 <StatusBadge active={user.active} />
             </td>
 
             {/* CREATED */}
 
-            <td className="px-4 py-4">
-                <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+            <td className="px-5 py-5">
+                <div className="flex items-center gap-2 text-xs text-slate-400">
                     <CalendarDays className="w-3 h-3" />
 
                     {formatDate(user.createdAt)}
@@ -805,7 +807,7 @@ const UserRow = ({
 
             {/* ACTIONS */}
 
-            <td className="px-4 py-4">
+            <td className="px-5 py-5">
                 <div className="relative flex justify-end">
 
                     <button
@@ -820,7 +822,7 @@ const UserRow = ({
                                     : user._id
                             )
                         }
-                        className="w-8 h-8 rounded-lg border border-slate-800 hover:border-slate-700 hover:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-white transition"
+                        className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#355465] text-slate-400 transition hover:border-cyan-300/30 hover:bg-cyan-400/10 hover:text-cyan-200"
                     >
                         <MoreVertical className="w-4 h-4" />
                     </button>
@@ -934,7 +936,7 @@ const RoleBadge = ({ role }) => {
 
     return (
         <span
-            className={`inline-flex items-center px-2.5 py-1 rounded-md border text-[9px] font-medium ${item.className}`}
+            className={`inline-flex items-center rounded-lg border px-3 py-1.5 text-[11px] font-medium ${item.className}`}
         >
             {item.label}
         </span>
@@ -948,7 +950,7 @@ const RoleBadge = ({ role }) => {
 const StatusBadge = ({ active }) => {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[9px] font-medium ${active
+            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-[11px] font-medium ${active
                 ? "bg-emerald-500/10 text-emerald-400"
                 : "bg-slate-500/10 text-slate-500"
                 }`}
@@ -981,7 +983,7 @@ const FilterSelect = ({
                 onChange={(e) =>
                     onChange(e.target.value)
                 }
-                className="appearance-none h-10 min-w-[180px] pl-3 pr-9 rounded-lg border border-slate-800 bg-slate-950 text-xs text-slate-400 outline-none focus:border-cyan-500/50 cursor-pointer"
+                className="h-11 min-w-[190px] cursor-pointer appearance-none rounded-xl border border-[#355465] bg-[#071421] pl-3 pr-9 text-sm text-slate-300 outline-none transition focus:border-cyan-300/50 focus:ring-2 focus:ring-cyan-400/10"
             >
                 {options.map((option) => (
                     <option
@@ -1026,6 +1028,8 @@ const UserModal = ({
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [vesselSearch, setVesselSearch] = useState("");
     const closeTimer = useRef(null);
+    const scrollAreaRef = useRef(null);
+    const [scrollThumb, setScrollThumb] = useState({ visible: false, top: 10 });
 
     const requestClose = useCallback(() => {
         if (saving) return;
@@ -1061,6 +1065,41 @@ const UserModal = ({
     }, [vessels, vesselSearch]);
     const selectedRole = ROLE_OPTIONS.find((role) => role.value === form.role);
 
+    const syncScrollThumb = useCallback(() => {
+        const area = scrollAreaRef.current;
+        if (!area) return;
+
+        const overflow = area.scrollHeight - area.clientHeight;
+        const thumbHeight = 52;
+        const inset = 10;
+        const travel = Math.max(0, area.clientHeight - thumbHeight - (inset * 2));
+        const progress = overflow > 0 ? area.scrollTop / overflow : 0;
+        setScrollThumb({
+            visible: overflow > 8,
+            top: inset + (travel * progress),
+        });
+    }, []);
+
+    useLayoutEffect(() => {
+        const area = scrollAreaRef.current;
+        if (!area) return undefined;
+
+        area.scrollTop = 0;
+        const frame = window.requestAnimationFrame(syncScrollThumb);
+        const observer = new ResizeObserver(syncScrollThumb);
+        observer.observe(area);
+
+        return () => {
+            window.cancelAnimationFrame(frame);
+            observer.disconnect();
+        };
+    }, [editingUser?._id, syncScrollThumb]);
+
+    useEffect(() => {
+        const frame = window.requestAnimationFrame(syncScrollThumb);
+        return () => window.cancelAnimationFrame(frame);
+    }, [form.allVessels, visibleVessels.length, syncScrollThumb]);
+
     const toggleVessel = (vesselId) => {
         const id = String(vesselId);
         const next = selectedIds.has(id)
@@ -1079,10 +1118,10 @@ const UserModal = ({
                 role="dialog"
                 aria-modal="true"
                 aria-label={editingUser ? "Edit user" : "Add user"}
-                className={`absolute inset-y-0 right-0 flex w-full max-w-[760px] flex-col overflow-hidden border-l border-cyan-400/15 bg-[#07111f] shadow-[-32px_0_90px_rgba(0,0,0,.6)] transition-transform duration-300 ease-out ${drawerOpen ? "translate-x-0" : "translate-x-full"}`}
+                className={`user-access-drawer absolute inset-y-0 right-0 flex w-full max-w-[780px] flex-col overflow-hidden border-l border-[#294251] bg-[#081522] shadow-[-32px_0_90px_rgba(0,0,0,.6)] transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${drawerOpen ? "transform-none" : "translate-x-full"}`}
             >
-                <header className="relative shrink-0 overflow-hidden border-b border-white/[0.07] px-5 py-5 sm:px-7">
-                    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(34,211,238,.13),transparent_42%)]" />
+                <header className="relative shrink-0 overflow-hidden border-b border-[#294251] bg-[#0c1b2a] px-5 py-5 sm:px-7">
+                    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_88%_0%,rgba(34,211,238,.09),transparent_44%)]" />
                     <div className="relative flex items-start justify-between gap-4">
                         <div className="flex min-w-0 items-center gap-3.5">
                             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/20 to-blue-600/10 shadow-[0_0_28px_rgba(34,211,238,.1)]">
@@ -1111,7 +1150,12 @@ const UserModal = ({
                 </header>
 
                 <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-                    <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+                    <div className="relative min-h-0 flex-1 overflow-hidden">
+                    <div
+                        ref={scrollAreaRef}
+                        onScroll={syncScrollThumb}
+                        className="user-drawer-main-scroll h-full space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7 sm:py-6"
+                    >
                         {error && (
                             <div className="flex items-start gap-3 rounded-2xl border border-red-400/20 bg-red-500/[0.07] px-4 py-3 text-xs text-red-300">
                                 <UserX className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1119,8 +1163,8 @@ const UserModal = ({
                             </div>
                         )}
 
-                        <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025]">
-                            <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3.5 sm:px-5">
+                        <section className="overflow-hidden rounded-2xl border border-[#294251] bg-[#0c1b2a]">
+                            <div className="flex items-center gap-3 border-b border-[#294251] bg-[#102333] px-4 py-3.5 sm:px-5">
                                 <div className="grid h-8 w-8 place-items-center rounded-lg bg-cyan-400/10 text-cyan-300">
                                     <UsersIcon className="h-4 w-4" />
                                 </div>
@@ -1154,8 +1198,8 @@ const UserModal = ({
                             </div>
                         </section>
 
-                        <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025]">
-                            <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3.5 sm:px-5">
+                        <section className="overflow-hidden rounded-2xl border border-[#294251] bg-[#0c1b2a]">
+                            <div className="flex items-center gap-3 border-b border-[#294251] bg-[#102333] px-4 py-3.5 sm:px-5">
                                 <div className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-400/10 text-indigo-300">
                                     <Shield className="h-4 w-4" />
                                 </div>
@@ -1171,15 +1215,15 @@ const UserModal = ({
                                         {ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                                     </DarkSelect>
                                 </div>
-                                <div className="mt-3 flex items-start gap-2 rounded-xl border border-indigo-400/10 bg-indigo-400/[0.04] px-3.5 py-3">
+                                <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#294251] bg-[#081522] px-3.5 py-3">
                                     <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-300" />
                                     <p className="text-[11px] leading-relaxed text-slate-500">{selectedRole?.description}</p>
                                 </div>
                             </div>
                         </section>
 
-                        <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025]">
-                            <div className="flex items-center justify-between gap-4 border-b border-white/[0.06] px-4 py-3.5 sm:px-5">
+                        <section className="overflow-hidden rounded-2xl border border-[#294251] bg-[#0c1b2a]">
+                            <div className="flex items-center justify-between gap-4 border-b border-[#294251] bg-[#102333] px-4 py-3.5 sm:px-5">
                                 <div className="flex min-w-0 items-center gap-3">
                                     <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-400/10 text-emerald-300">
                                         <Ship className="h-4 w-4" />
@@ -1198,7 +1242,7 @@ const UserModal = ({
                                 <button
                                     type="button"
                                     onClick={() => onFormPatch({ allVessels: !form.allVessels })}
-                                    className={`flex w-full items-center justify-between gap-4 rounded-xl border px-4 py-3.5 text-left transition ${form.allVessels ? "border-cyan-400/25 bg-cyan-400/[0.07]" : "border-white/[0.07] bg-[#07101d] hover:border-white/[0.12]"}`}
+                                    className={`flex w-full items-center justify-between gap-4 rounded-xl border px-4 py-3.5 text-left transition ${form.allVessels ? "border-cyan-400/30 bg-cyan-400/[0.08]" : "border-[#294251] bg-[#081522] hover:border-[#3b6073]"}`}
                                 >
                                     <div>
                                         <p className="text-xs font-medium text-slate-200">Allow access to all vessels</p>
@@ -1215,10 +1259,10 @@ const UserModal = ({
                                                 value={vesselSearch}
                                                 onChange={(event) => setVesselSearch(event.target.value)}
                                                 placeholder="Search vessel name or ID"
-                                                className="user-drawer-input pl-10"
+                                                className="user-drawer-input user-drawer-search"
                                             />
                                         </div>
-                                        <div className="mt-3 grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                                        <div className="user-drawer-scroll mt-3 grid max-h-52 gap-2 overflow-y-auto overscroll-contain pr-2 sm:grid-cols-2">
                                             {visibleVessels.map((vessel) => {
                                                 const selected = selectedIds.has(String(vessel._id));
                                                 return (
@@ -1226,7 +1270,7 @@ const UserModal = ({
                                                         key={vessel._id}
                                                         type="button"
                                                         onClick={() => toggleVessel(vessel._id)}
-                                                        className={`group flex min-w-0 items-center gap-3 rounded-xl border px-3 py-3 text-left transition ${selected ? "border-cyan-400/30 bg-cyan-400/[0.07]" : "border-white/[0.06] bg-[#07101d] hover:border-white/[0.13] hover:bg-white/[0.03]"}`}
+                                                        className={`group flex min-w-0 items-center gap-3 rounded-xl border px-3 py-3 text-left transition ${selected ? "border-cyan-400/35 bg-cyan-400/[0.08]" : "border-[#294251] bg-[#081522] hover:border-[#3b6073] hover:bg-[#0a1927]"}`}
                                                     >
                                                         <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${selected ? "bg-cyan-400/15 text-cyan-300" : "bg-white/[0.04] text-slate-600"}`}>
                                                             <Ship className="h-4 w-4" />
@@ -1250,7 +1294,7 @@ const UserModal = ({
                             </div>
                         </section>
 
-                        <section className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 sm:p-5">
+                        <section className="rounded-2xl border border-[#294251] bg-[#0c1b2a] p-4 sm:p-5">
                             <button type="button" onClick={() => onFormPatch({ active: !form.active })} className="flex w-full items-center justify-between gap-4 text-left">
                                 <div className="flex items-center gap-3">
                                     <div className={`grid h-9 w-9 place-items-center rounded-xl ${form.active ? "bg-emerald-400/10 text-emerald-300" : "bg-slate-400/10 text-slate-500"}`}>
@@ -1265,8 +1309,16 @@ const UserModal = ({
                             </button>
                         </section>
                     </div>
+                    {scrollThumb.visible && (
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute right-1 top-0 h-[52px] w-[3px] rounded-full bg-cyan-300/45 shadow-[0_0_10px_rgba(34,211,238,.18)] transition-[transform] duration-75"
+                            style={{ transform: `translateY(${scrollThumb.top}px)` }}
+                        />
+                    )}
+                    </div>
 
-                    <footer className="shrink-0 border-t border-white/[0.07] bg-[#07111f]/95 px-5 py-4 backdrop-blur-xl sm:px-7">
+                    <footer className="relative z-10 shrink-0 border-t border-[#294251] bg-[#0a1825]/95 px-5 py-4 shadow-[0_-18px_40px_rgba(2,6,17,.38)] backdrop-blur-xl sm:px-7">
                         <div className="flex items-center justify-end gap-3">
                             <button type="button" onClick={requestClose} disabled={saving} className="h-11 rounded-xl border border-white/[0.09] px-5 text-xs font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white disabled:opacity-40">
                                 Cancel

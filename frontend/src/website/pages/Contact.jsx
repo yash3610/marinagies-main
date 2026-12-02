@@ -19,30 +19,39 @@ export default function Contact() {
     <div className="row">
       <div className="col-lg-5 mb-md-30">
         <div className="comment-form-box round-10">
-          <form action="#" className="comment-form style-one round-10" id="cmt-form">
-            <h3 className="fs-20 fw-semibold mb-18"> Get In Touch</h3>
+          <form action="#" className="comment-form style-one round-10 marine-contact-form" id="cmt-form">
+            <div className="marine-contact-heading">
+              <span className="marine-contact-kicker">Contact our team</span>
+              <h3 className="fs-20 fw-semibold mb-0">Get in touch</h3>
+              <p>Tell us what you need help with and our maritime security team will respond.</p>
+            </div>
             <div className="form-group position-relative mb-20">
-              <input name="name" type="text" required maxLength={100} className="w-100 ht-52 round-5 bg-white text-para border-0" placeholder="Name" />
+              <label htmlFor="contact-name" className="marine-contact-label">Full name <span>*</span></label>
+              <input id="contact-name" name="name" type="text" required maxLength={100} autoComplete="name" className="marine-contact-input" placeholder="Enter your full name" />
             </div>
             <div className="form-group mb-20">
-              <input name="email" type="email" placeholder="Email" required maxLength={254} className="w-100 ht-52 round-5 bg-white text-para border-0" />
+              <label htmlFor="contact-email" className="marine-contact-label">Email address <span>*</span></label>
+              <input id="contact-email" name="email" type="email" placeholder="name@company.com" required maxLength={254} autoComplete="email" className="marine-contact-input" />
             </div>
             <div className="form-group mb-20">
-              <input name="phone" type="tel" placeholder="Phone" required maxLength={30} className="w-100 ht-52 round-5 bg-white text-para border-0" />
+              <label htmlFor="contact-phone" className="marine-contact-label">Phone number <span>*</span></label>
+              <input id="contact-phone" name="phone" type="tel" placeholder="+91 98765 43210" required maxLength={30} autoComplete="tel" className="marine-contact-input" />
             </div>
             <div className="form-group mb-20">
-              <input name="subject" type="text" placeholder="Subject" required maxLength={200} className="w-100 ht-52 round-5 bg-white text-para border-0" />
+              <label htmlFor="contact-subject" className="marine-contact-label">Subject <span>*</span></label>
+              <input id="contact-subject" name="subject" type="text" placeholder="How can we help?" required maxLength={200} className="marine-contact-input" />
             </div>
             <div className="form-group mb-20">
-              <textarea name="message" id="messages" cols={30} rows={10} required maxLength={5000} placeholder="Comment" className="w-100 round-20 bg-white text-para border-0 resize-0" defaultValue={""} />
+              <label htmlFor="contact-message" className="marine-contact-label">Message <span>*</span></label>
+              <textarea name="message" id="contact-message" rows={5} required maxLength={5000} placeholder="Describe your vessel, integration or security requirement..." className="marine-contact-input marine-contact-textarea resize-0" defaultValue={""} />
             </div>
-            <div className="form-check checkbox style-two mb-25">
-              <input className="form-check-input" type="checkbox" id="test_2" required />
-              <label className="form-check-label" htmlFor="test_2">
-                I've read &amp; agreed to <a href="/terms-conditions" className="text_primary link-hover-primary">Terms &amp; Conditions</a> &amp; <a href="/privacy-policy">Privacy Policy</a>
+            <div className="form-check checkbox style-two mb-25 marine-contact-consent">
+              <input className="form-check-input" type="checkbox" id="contact-consent" required />
+              <label className="form-check-label" htmlFor="contact-consent">
+                I agree to the <a href="/terms-conditions" className="text_primary link-hover-primary">Terms &amp; Conditions</a> and <a href="/privacy-policy" className="text_primary link-hover-primary">Privacy Policy</a>.
               </label>
             </div>
-            <button className="btn style-three d-block w-100 fw-semibold position-relative round-oval" type="submit">
+            <button className="btn style-three d-block w-100 fw-semibold position-relative round-oval marine-contact-submit" type="submit">
               <strong className="submit-label fw-semibold">Send Message</strong>
               <span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span>
             </button>

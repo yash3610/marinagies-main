@@ -659,6 +659,115 @@ button:disabled {
   box-shadow: 0 0 0 3px rgba(98, 98, 244, 0.12);
 }
 
+/* Contact form: compact, labelled fields with clear interactive states. */
+.comment-form.style-one.marine-contact-form {
+  padding: 32px;
+  border: 1px solid #e2e5f1;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f8f8ff 0%, #f1f2ff 100%);
+  box-shadow: 0 24px 65px rgba(45, 43, 112, 0.1);
+}
+
+.marine-contact-heading {
+  margin-bottom: 24px;
+}
+
+.marine-contact-heading .marine-contact-kicker {
+  display: block;
+  margin-bottom: 7px;
+  color: #6262f4;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.marine-contact-heading p {
+  margin: 8px 0 0;
+  color: #687086;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.marine-contact-form .form-group {
+  margin-bottom: 16px !important;
+}
+
+.marine-contact-label {
+  display: block;
+  margin: 0 0 7px;
+  color: #23263a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.marine-contact-label span {
+  color: #6262f4;
+}
+
+.comment-form.style-one .form-group .marine-contact-input {
+  display: block;
+  width: 100%;
+  height: 50px;
+  padding: 0 15px;
+  border: 1px solid #d9ddec;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #202336;
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: 0 1px 2px rgba(35, 38, 58, 0.02);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.comment-form.style-one .form-group .marine-contact-input::placeholder {
+  color: #9299ab;
+  opacity: 1;
+}
+
+.comment-form.style-one .form-group .marine-contact-input:hover {
+  border-color: #bdc3d8;
+  background: #fff;
+}
+
+.comment-form.style-one .form-group .marine-contact-input:focus {
+  border-color: #6666f4;
+  background: #fff;
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(98, 98, 244, 0.11);
+}
+
+.comment-form.style-one .form-group .marine-contact-input.marine-contact-textarea {
+  height: 128px;
+  min-height: 128px;
+  padding: 13px 15px;
+  border-radius: 11px;
+  resize: vertical;
+}
+
+.marine-contact-consent {
+  margin-top: 4px;
+}
+
+.marine-contact-consent .form-check-label {
+  padding-left: 2px;
+  color: #555d73;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.marine-contact-submit {
+  min-height: 52px;
+  margin-top: 4px;
+}
+
+@media (max-width: 575px) {
+  .comment-form.style-one.marine-contact-form {
+    padding: 24px 18px;
+    border-radius: 15px;
+  }
+}
+
 .account-password-field { position: relative; }
 .account-box .account-form .account-password-field input { padding-right: 58px; }
 

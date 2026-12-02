@@ -1,8 +1,34 @@
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { apiRequest } from "../../services/api.js";
+
+const cachedSession = () => {
+  try { return JSON.parse(localStorage.getItem("marineaegis_user")) || null; }
+  catch { localStorage.removeItem("marineaegis_user"); return null; }
+};
 
 /* MarineAegis shared navigation. */
 export default function Header({ variant = "inner" }) {
   const { pathname } = useLocation();
+  const [sessionUser, setSessionUser] = useState(cachedSession);
+  useEffect(() => {
+    let active = true;
+    apiRequest("/auth/me")
+      .then((result) => {
+        if (!active) return;
+        const verifiedUser = result.user || null;
+        setSessionUser(verifiedUser);
+        if (verifiedUser) localStorage.setItem("marineaegis_user", JSON.stringify(verifiedUser));
+      })
+      .catch(() => {
+        if (!active) return;
+        setSessionUser(null);
+        localStorage.removeItem("marineaegis_user");
+      });
+    return () => { active = false; };
+  }, []);
+  const accountHref = sessionUser ? "/dashboard" : "/login";
+  const accountLabel = sessionUser ? "Dashboard" : "Login";
   const activeLink = (path) => pathname === path ? "active" : undefined;
   const activeGroup = (paths) => paths.includes(pathname) ? "active" : undefined;
   const pagePaths = ["/about-us", "/services", "/careers", "/team", "/terms-conditions", "/privacy-policy"];
@@ -46,8 +72,8 @@ export default function Header({ variant = "inner" }) {
                   <ul className="menu-subs menu-column-1">
                     <li><a href="/faq">Operator FAQ</a></li>
                     <li><a href="/testimonials">Fleet Trust</a></li>
-                    <li><a href="/login">Login</a></li>
-                    <li><a href="/register">Register</a></li>
+                    <li><a href={accountHref}>{accountLabel}</a></li>
+                    {!sessionUser && <li><a href="/register">Register</a></li>}
                   </ul>
                 </li>
                 <li className="menu-item-has-children">
@@ -73,12 +99,12 @@ export default function Header({ variant = "inner" }) {
                   <i className="ri-more-fill" />
                 </button>
                 <div className="dropdown-menu dropdown-menu-centered mobile-option-list top-1 border-0">
-                  <a href="/login" className="btn style-three fw-semibold position-relative round-oval">Login<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
+                  <a href={accountHref} className="btn style-three fw-semibold position-relative round-oval">{accountLabel}<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
                 </div>
               </div>
             </div>
             <div className="option-item d-lg-block d-none">
-              <a href="/login" className="btn style-three fw-semibold position-relative round-oval">Login<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
+              <a href={accountHref} className="btn style-three fw-semibold position-relative round-oval">{accountLabel}<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
             </div>
             <div className="option-item d-lg-none">
               <button type="button" className="menu-mobile-trigger">
@@ -131,8 +157,8 @@ export default function Header({ variant = "inner" }) {
                   <ul className="menu-subs menu-column-1">
                     <li><a href="/faq">Operator FAQ</a></li>
                     <li><a href="/testimonials">Fleet Trust</a></li>
-                    <li><a href="/login">Login</a></li>
-                    <li><a href="/register">Register</a></li>
+                    <li><a href={accountHref}>{accountLabel}</a></li>
+                    {!sessionUser && <li><a href="/register">Register</a></li>}
                   </ul>
                 </li>
                 <li className="menu-item-has-children">
@@ -158,12 +184,12 @@ export default function Header({ variant = "inner" }) {
                   <i className="ri-more-fill" />
                 </button>
                 <div className="dropdown-menu dropdown-menu-centered mobile-option-list top-1 border-0">
-                  <a href="/login" className="btn style-three fw-semibold position-relative round-oval">Login<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
+                  <a href={accountHref} className="btn style-three fw-semibold position-relative round-oval">{accountLabel}<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
                 </div>
               </div>
             </div>
             <div className="option-item d-lg-block d-none">
-              <a href="/login" className="btn style-three fw-semibold position-relative round-oval">Login<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
+              <a href={accountHref} className="btn style-three fw-semibold position-relative round-oval">{accountLabel}<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
             </div>
             <div className="option-item d-lg-none">
               <button type="button" className="menu-mobile-trigger">
@@ -216,8 +242,8 @@ export default function Header({ variant = "inner" }) {
                   <ul className="menu-subs menu-column-1">
                     <li><a href="/faq" className={activeLink("/faq")}>Operator FAQ</a></li>
                     <li><a href="/testimonials" className={activeLink("/testimonials")}>Fleet Trust</a></li>
-                    <li><a href="/login" className={activeLink("/login")}>Login</a></li>
-                    <li><a href="/register" className={activeLink("/register")}>Register</a></li>
+                    <li><a href={accountHref} className={sessionUser ? undefined : activeLink("/login")}>{accountLabel}</a></li>
+                    {!sessionUser && <li><a href="/register" className={activeLink("/register")}>Register</a></li>}
                   </ul>
                 </li>
                 <li className="menu-item-has-children">
@@ -243,12 +269,12 @@ export default function Header({ variant = "inner" }) {
                   <i className="ri-more-fill" />
                 </button>
                 <div className="dropdown-menu dropdown-menu-centered mobile-option-list top-1 border-0">
-                  <a href="/login" className="btn style-three fw-semibold position-relative round-oval">Login<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
+                  <a href={accountHref} className="btn style-three fw-semibold position-relative round-oval">{accountLabel}<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
                 </div>
               </div>
             </div>
             <div className="option-item d-lg-block d-none">
-              <a href="/login" className="btn style-three fw-semibold position-relative round-oval">Login<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
+              <a href={accountHref} className="btn style-three fw-semibold position-relative round-oval">{accountLabel}<span className="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center"><img src="/assets/img/icons/right-arrow-white.svg" alt="Icon" /></span></a>
             </div>
             <div className="option-item d-lg-none">
               <button type="button" className="menu-mobile-trigger">

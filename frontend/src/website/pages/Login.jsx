@@ -1,9 +1,30 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import PageLayout from "../components/layout/PageLayout.jsx";
+import { apiRequest } from "../services/api.js";
 
 export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/auth/me")
+      .then((result) => {
+        if (!active) return;
+        if (result.user) {
+          localStorage.setItem("marineaegis_user", JSON.stringify(result.user));
+          window.location.replace("/dashboard");
+          return;
+        }
+        setCheckingSession(false);
+      })
+      .catch(() => { if (active) setCheckingSession(false); });
+    return () => { active = false; };
+  }, []);
+
+  if (checkingSession) return <div className="preloader-area" id="preloader"><div className="spinner"><div /><div /><div /><div /><div /></div></div>;
+
   return (
     <PageLayout pageSlug="login" title="MarineAegis - Autonomous Maritime Cyber Defense" variant="inner">
 <>{/* Breadcrumb Start */}

@@ -113,6 +113,59 @@ const getMe = async (req, res) => {
     }
 };
 
+const updateProfile = async (req, res) => {
+    try {
+        const {
+            name,
+            email,
+            currentPassword,
+            newPassword,
+            confirmPassword,
+        } = req.body || {};
+        const user = await User.findById(req.user.userId).select("+password +passwordHash");
+        if (!user || !user.active) return res.status(401).json({ success: false, message: "Authentication required" });
+
+        const normalizedName = typeof name === "string" ? name.trim() : "";
+        const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+        const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
+        if (!normalizedName || normalizedName.length > 100 || !emailValid || normalizedEmail.length > 254) {
+            return res.status(400).json({ success: false, message: "Enter a valid name and email address" });
+        }
+
+        const changingEmail = normalizedEmail !== user.email;
+        const changingPassword = typeof newPassword === "string" && newPassword.length > 0;
+        if (changingEmail || changingPassword) {
+            const passwordHash = user.password || user.passwordHash || "$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalid";
+            const verified = typeof currentPassword === "string"
+                && await bcrypt.compare(currentPassword, passwordHash).catch(() => false);
+            if (!verified) return res.status(400).json({ success: false, message: "Current password is required and must be correct" });
+        }
+
+        if (changingPassword) {
+            if (newPassword.length < 10 || newPassword.length > 128) {
+                return res.status(400).json({ success: false, message: "New password must contain 10 to 128 characters" });
+            }
+            if (confirmPassword !== newPassword) {
+                return res.status(400).json({ success: false, message: "New passwords do not match" });
+            }
+            user.password = await bcrypt.hash(newPassword, 12);
+        }
+
+        if (changingEmail && await User.exists({ email: normalizedEmail, _id: { $ne: user._id } })) {
+            return res.status(409).json({ success: false, message: "Another account already uses this email" });
+        }
+
+        user.name = normalizedName;
+        user.email = normalizedEmail;
+        await user.save();
+        res.locals.auditResourceId = user._id.toString();
+        return res.status(200).json({ success: true, message: "Profile updated successfully", user: publicUser(user) });
+    } catch (error) {
+        console.error("Update profile error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to update profile" });
+    }
+};
+
 const refresh = async (req, res) => {
     try {
         const refreshToken = readCookie(req.headers.cookie, REFRESH_TOKEN_COOKIE);
@@ -168,6 +221,7 @@ module.exports = {
     register,
     login,
     getMe,
+    updateProfile,
     refresh,
     logout,
     ACCESS_TOKEN_COOKIE,

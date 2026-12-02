@@ -4,6 +4,8 @@ const { writeAuditLog } = require("../services/audit.service");
 
 const SENSITIVE_KEYS = new Set([
     "password",
+    "currentpassword",
+    "newpassword",
     "confirmpassword",
     "token",
     "accesstoken",

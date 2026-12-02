@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import {
     Activity, Bell, Bot, Boxes, BrainCircuit, ChevronRight, DatabaseBackup,
@@ -31,8 +32,29 @@ const navClass = ({ isActive }) => `group flex items-center gap-3 rounded-xl px-
 
 const ModernDashboardSidebar = ({ open, onClose }) => {
     const { user, logout, hasPermission } = useAuth();
+    const navigationRef = useRef(null);
+    const [scrollIndicator, setScrollIndicator] = useState({ visible: false, top: 0 });
     const initials = String(user?.name || "MA").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
     const handleLogout = async () => { await logout(); window.location.assign("/login"); };
+    const updateScrollIndicator = useCallback(() => {
+        const navigation = navigationRef.current;
+        if (!navigation) return;
+        const scrollable = navigation.scrollHeight - navigation.clientHeight;
+        const travel = Math.max(0, navigation.clientHeight - 42);
+        setScrollIndicator({
+            visible: scrollable > 1,
+            top: scrollable > 0 ? Math.round((navigation.scrollTop / scrollable) * travel) : 0,
+        });
+    }, []);
+
+    useEffect(() => {
+        updateScrollIndicator();
+        const navigation = navigationRef.current;
+        if (!navigation) return undefined;
+        const observer = new ResizeObserver(updateScrollIndicator);
+        observer.observe(navigation);
+        return () => observer.disconnect();
+    }, [open, updateScrollIndicator]);
 
     return <>
         {open && <button type="button" aria-label="Close navigation" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm lg:hidden" />}
@@ -43,10 +65,13 @@ const ModernDashboardSidebar = ({ open, onClose }) => {
                 </a>
                 <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white/5 hover:text-white lg:hidden"><X className="h-4 w-4" /></button>
             </div>
-            <nav className="marine-scrollbar flex-1 space-y-6 overflow-y-auto px-3 py-5">
+            <div className="relative min-h-0 flex-1">
+            <nav ref={navigationRef} onScroll={updateScrollIndicator} className="sidebar-scrollbar h-full space-y-6 overflow-y-auto px-3 py-5">
                 {groups.map((group) => { const items = group.items.filter(([, , , permission]) => hasPermission(permission)); return items.length ? <section key={group.label}><p className="mb-2 px-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">{group.label}</p><div className="space-y-1">{items.map(([label, path, Icon]) => <NavLink key={path} to={path} end={path === "/dashboard"} onClick={onClose} className={navClass}><Icon className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{label}</span><ChevronRight className="h-3.5 w-3.5 -translate-x-1 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-50" /></NavLink>)}</div></section> : null; })}
                 <section><p className="mb-2 px-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">Platform</p><div className="space-y-1">{hasPermission("users:manage") && <NavLink to="/dashboard/users" onClick={onClose} className={navClass}><Users className="h-4 w-4" /><span className="flex-1">Users</span></NavLink>}{hasPermission("settings:view") && <NavLink to="/dashboard/settings" onClick={onClose} className={navClass}><Settings className="h-4 w-4" /><span className="flex-1">Settings</span></NavLink>}</div></section>
             </nav>
+            {scrollIndicator.visible && <span aria-hidden="true" className="pointer-events-none absolute right-[2px] top-0 h-[42px] w-[2px] rounded-full bg-cyan-300/45 shadow-[0_0_7px_rgba(103,232,249,.18)] transition-transform duration-100" style={{ transform: `translateY(${scrollIndicator.top}px)` }} />}
+            </div>
             <div className="border-t border-white/[0.06] p-3"><div className="flex items-center gap-3 rounded-xl bg-white/[0.025] p-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400/20 to-blue-500/10 text-xs font-bold text-cyan-200">{initials}</div><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-100">{user?.name || "Operator"}</p><p className="mt-0.5 truncate text-[9px] uppercase tracking-wide text-slate-500">{String(user?.role || "USER").replaceAll("_", " ")}</p></div><button type="button" aria-label="Logout" onClick={handleLogout} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-500/10 hover:text-red-300"><LogOut className="h-4 w-4" /></button></div></div>
         </aside>
     </>;
