@@ -153,6 +153,9 @@ const restoreRecoveryCase = async ({ recoveryCaseId, snapshotId, actor, io }) =>
     const recoveryCase = await RecoveryCase.findById(recoveryCaseId);
     if (!recoveryCase) throw Object.assign(new Error("Recovery case not found"), { status: 404 });
     if (["RESTORING", "RECOVERED"].includes(recoveryCase.status)) throw Object.assign(new Error(`Recovery case is already ${recoveryCase.status.toLowerCase()}`), { status: 409 });
+    if (!recoveryCase.preview?.snapshotVerified || String(recoveryCase.selectedSnapshot) !== String(snapshotId)) {
+        throw Object.assign(new Error("Preview and verify this snapshot before restore"), { status: 409 });
+    }
     const snapshot = await RecoverySnapshot.findOne({ _id: snapshotId, vessel: recoveryCase.vessel }).lean();
     if (!snapshot) throw Object.assign(new Error("Snapshot not found for this vessel"), { status: 404 });
     const initialStepCount = recoveryCase.steps.length;

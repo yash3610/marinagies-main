@@ -81,11 +81,9 @@ const NetGuard = () => {
             setMessage("");
             let response;
             if (operation === "simulate") {
-                response = await api.post("/network/events/ingest", {
-                    vessel, eventId: `ui-netguard-${Date.now()}`, eventType,
-                    sourceDevice: "MOCK-CREW-LAPTOP-01", sourceIp: "10.30.0.25", sourceSegment,
+                response = await api.post("/network/events/simulate", {
+                    vessel, eventType, sourceSegment,
                     ...(eventType === "DNS_QUERY" ? { domain: selectedDomain } : { destinationSegment, destinationPort: 502, protocol: "TCP" }),
-                    simulated: true,
                 });
             } else if (operation === "block" || operation === "whitelist") {
                 response = await api.post(`/network/domains/${operation}`, {

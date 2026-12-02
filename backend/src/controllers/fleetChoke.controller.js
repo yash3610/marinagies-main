@@ -3,6 +3,7 @@ const Supplier = require("../models/Supplier");
 const SupplyChainAsset = require("../models/SupplyChainAsset");
 const SupplyChainScenario = require("../models/SupplyChainScenario");
 const Vessel = require("../models/Vessel");
+const { PERMISSIONS } = require("../utils/accessControl");
 const { vesselScope, canAccessVessel, getAccessibleVesselIds } = require("../utils/dataScope");
 const { recalculateSupplierRisk, buildWhatIfScenario } = require("../services/fleetChoke.service");
 
@@ -14,8 +15,9 @@ const getFleetChokeOverview = async (req, res) => {
             .populate("supplier", "supplierId name category riskScore riskLevel blastRadius affectedVesselCount explanation cves")
             .sort({ updatedAt: -1 }).lean();
         const supplierIds = [...new Set(assets.map((asset) => String(asset.supplier?._id || asset.supplier)))];
+        const supplierFilter = req.user.permissions.includes(PERMISSIONS.FLEET_RISK_MANAGE) ? {} : { _id: { $in: supplierIds } };
         const [suppliers, scenarios] = await Promise.all([
-            Supplier.find({ _id: { $in: supplierIds } }).sort({ riskScore: -1, blastRadius: -1 }).lean(),
+            Supplier.find(supplierFilter).sort({ riskScore: -1, blastRadius: -1 }).lean(),
             SupplyChainScenario.find({ supplier: { $in: supplierIds } }).populate("supplier", "name supplierId").populate("affectedVessels.vessel", "name vesselId").sort({ simulatedAt: -1 }).limit(30).lean(),
         ]);
         res.status(200).json({

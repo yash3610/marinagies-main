@@ -23,6 +23,8 @@ const statusStyle = {
 const EdgeArmor = () => {
     const { hasPermission } = useAuth();
     const [devices, setDevices] = useState([]);
+    const [vessels, setVessels] = useState([]);
+    const [draft, setDraft] = useState({ vessel: "", deviceId: "", name: "", type: "ESP32_MPU6050", approvedFirmware: "simulator-1.0" });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
@@ -42,8 +44,10 @@ const EdgeArmor = () => {
         try {
             setLoading(true);
             setError("");
-            const response = await api.get("/devices");
+            const [response, vesselResponse] = await Promise.all([api.get("/devices"), api.get("/vessels")]);
             setDevices(response.data?.devices || []);
+            setVessels(vesselResponse.data?.vessels || []);
+            setDraft((current) => ({ ...current, vessel: current.vessel || vesselResponse.data?.vessels?.[0]?._id || "" }));
         } catch (requestError) {
             setError(requestError.response?.data?.message || "Failed to load EdgeArmor devices");
         } finally {
@@ -85,6 +89,17 @@ const EdgeArmor = () => {
         } finally {
             setBusyId(null);
         }
+    };
+
+    const registerSimulatedDevice = async (event) => {
+        event.preventDefault();
+        try {
+            setBusyId("register"); setError("");
+            const response = await api.post("/devices", { ...draft, source: "SIMULATED" });
+            mergeDevice(response.data.device);
+            setDraft((current) => ({ ...current, deviceId: "", name: "" }));
+        } catch (requestError) { setError(requestError.response?.data?.message || "Device registration failed"); }
+        finally { setBusyId(null); }
     };
 
     const visible = useMemo(() => devices.filter((device) => {
@@ -130,6 +145,19 @@ const EdgeArmor = () => {
                 <Stat icon={LockKeyhole} label="Quarantined" value={count("QUARANTINED")} tone="purple" />
                 <Stat icon={ShieldCheck} label="Average Health" value={`${averageHealth}%`} tone="cyan" />
             </div>
+
+            {hasPermission("devices:manage") && <form onSubmit={registerSimulatedDevice} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                <h2 className="text-sm font-semibold text-white">Register simulated edge device</h2>
+                <p className="mt-1 text-xs text-slate-500">The device appears in the registry. Telemetry supplies its heartbeat and live health; use Inject to test a fault.</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+                    <DarkSelect aria-label="Device vessel" required value={draft.vessel} onChange={(event) => setDraft((current) => ({ ...current, vessel: event.target.value }))} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"><option value="">Select vessel</option>{vessels.map((item) => <option key={item._id} value={item._id}>{item.name}</option>)}</DarkSelect>
+                    <input aria-label="Device ID" required maxLength={100} placeholder="Device ID" value={draft.deviceId} onChange={(event) => setDraft((current) => ({ ...current, deviceId: event.target.value }))} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" />
+                    <input aria-label="Device name" required maxLength={120} placeholder="Device name" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" />
+                    <DarkSelect aria-label="Device type" value={draft.type} onChange={(event) => setDraft((current) => ({ ...current, type: event.target.value }))} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white">{["ESP32_MPU6050", "NAVIGATION_SENSOR", "NETWORK_GATEWAY", "ENGINE_SENSOR", "OTHER"].map((value) => <option key={value}>{value}</option>)}</DarkSelect>
+                    <input aria-label="Approved firmware" required maxLength={50} placeholder="Approved firmware" value={draft.approvedFirmware} onChange={(event) => setDraft((current) => ({ ...current, approvedFirmware: event.target.value }))} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" />
+                </div>
+                <button type="submit" disabled={Boolean(busyId) || !draft.vessel || !draft.deviceId.trim() || !draft.name.trim()} className="mt-3 rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-xs font-semibold text-cyan-200 disabled:opacity-40">Add Device</button>
+            </form>}
 
             <div className="rounded-xl border border-slate-800 bg-slate-950/70">
                 <div className="flex flex-col gap-3 border-b border-slate-800 p-4 xl:flex-row xl:items-center xl:justify-between">
@@ -217,7 +245,7 @@ const DeviceCard = ({ device, busy, canManage, canQuarantine, onAction }) => {
                     <div className="flex justify-between text-[10px]"><span className="text-slate-500">Health</span><span className="text-cyan-400">{device.health?.score ?? 0}%</span></div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-slate-800"><div className="h-full bg-cyan-400" style={{ width: `${device.health?.score || 0}%` }} /></div>
                     <p className="mt-2 text-[10px] leading-4 text-slate-500">{device.health?.reasons?.[0] || "No health explanation"}</p>
-                    <p className="mt-1 text-[9px] text-slate-700">Firmware {device.reportedFirmware} / approved {device.approvedFirmware} · Signal {device.health?.signalStrength ?? 0}% · Temp {device.health?.temperature ?? "--"} C</p>
+                    <p className="mt-1 text-[9px] text-slate-700">Firmware {device.reportedFirmware} / approved {device.approvedFirmware} · Signal {device.health?.signalStrength == null ? "--" : `${device.health.signalStrength}%`} · Temp {device.health?.temperature ?? "--"} C</p>
                 </div>
                 <div className="flex flex-wrap gap-2 xl:justify-end">
                     {canManage && device.source === "SIMULATED" && (

@@ -69,6 +69,7 @@ const previewCase = async (req, res) => {
     try {
         const recoveryCase = await RecoveryCase.findOne({ _id: req.params.id, ...vesselScope(req) });
         if (!recoveryCase) return res.status(404).json({ success: false, message: "Recovery case not found" });
+        if (["RESTORING", "RECOVERED"].includes(recoveryCase.status)) return res.status(409).json({ success: false, message: "This recovery case cannot be previewed again" });
         const snapshot = await RecoverySnapshot.findOne({ _id: req.body.snapshot, vessel: recoveryCase.vessel }).lean();
         if (!snapshot) return res.status(404).json({ success: false, message: "Snapshot not found for this vessel" });
         const preview = await previewRecovery({ recoveryCase, snapshot });
@@ -94,6 +95,8 @@ const markShoreSynced = async (req, res) => {
     try {
         const recoveryCase = await RecoveryCase.findOne({ _id: req.params.id, ...vesselScope(req) });
         if (!recoveryCase) return res.status(404).json({ success: false, message: "Recovery case not found" });
+        if (recoveryCase.status !== "RECOVERED") return res.status(409).json({ success: false, message: "Complete recovery before shore synchronization" });
+        if (recoveryCase.shoreSyncStatus === "SYNCED") return res.status(409).json({ success: false, message: "Recovery evidence is already synchronized" });
         recoveryCase.shoreSyncStatus = "SYNCED"; recoveryCase.steps.push({ step: "SHORE_AUDIT_SYNCED", status: "COMPLETED", message: "Recovery evidence synchronized to the shore audit store.", actor: req.user.userId }); await recoveryCase.save();
         res.locals.auditVesselId = String(recoveryCase.vessel); res.locals.auditResourceId = String(recoveryCase._id);
         res.status(200).json({ success: true, message: "Recovery evidence marked synchronized", recoveryCase });

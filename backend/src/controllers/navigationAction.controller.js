@@ -120,7 +120,6 @@ const approveAction = async (req, res) => {
         action.status = "APPLIED";
         action.decision = { decidedBy: req.user.userId, decidedAt, note: req.body.note || "Approved by authorized operator" };
         action.appliedAt = decidedAt;
-        await action.save();
 
         const trusted = action.trustedPosition;
         const [session] = await Promise.all([
@@ -136,7 +135,7 @@ const approveAction = async (req, res) => {
                         lastTickAt: decidedAt,
                     },
                 },
-                { new: true, runValidators: true }
+                { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
             ).populate("vessel", "name vesselId status riskScore riskLevel route destination"),
             Vessel.updateOne({ _id: action.vessel }, {
                 $set: {
@@ -159,6 +158,7 @@ const approveAction = async (req, res) => {
             reason: "Digital Twin SAFE correction approved and applied",
             telemetry: { ...trusted.toObject(), timestamp: decidedAt },
         });
+        await action.save();
         if (action.incident) {
             appendIncidentEventSafely({
                 incident: action.incident,

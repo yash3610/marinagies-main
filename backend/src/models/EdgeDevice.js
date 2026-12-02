@@ -21,7 +21,7 @@ const edgeDeviceSchema = new mongoose.Schema({
         riskLevel: { type: String, enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"], default: "LOW" },
         reasons: [{ type: String, trim: true }],
         anomalyCodes: [{ type: String, trim: true }],
-        signalStrength: { type: Number, min: 0, max: 100, default: 0 },
+        signalStrength: { type: Number, min: 0, max: 100, default: null },
         batteryLevel: { type: Number, min: 0, max: 100, default: 100 },
         temperature: { type: Number, default: null },
         evaluatedAt: { type: Date, default: Date.now },

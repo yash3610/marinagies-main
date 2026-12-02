@@ -51,6 +51,31 @@ const ingestNetworkEvent = async (req, res) => {
     }
 };
 
+const simulateNetworkEvent = async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.body?.vessel) || !canAccessVessel(req, req.body.vessel)) {
+            return res.status(403).json({ success: false, message: "You do not have access to this vessel" });
+        }
+        const result = await processNetworkEvent({
+            vessel: req.body.vessel,
+            eventType: req.body.eventType,
+            sourceDevice: "MOCK-CREW-LAPTOP-01",
+            sourceIp: "10.30.0.25",
+            sourceSegment: req.body.sourceSegment,
+            domain: req.body.domain,
+            destinationSegment: req.body.destinationSegment,
+            destinationPort: 502,
+            protocol: "TCP",
+            simulated: true,
+        }, req.app.get("io"));
+        res.locals.auditVesselId = String(req.body.vessel);
+        res.locals.auditResourceId = String(result.event._id);
+        res.status(201).json({ success: true, message: `Simulated network request ${result.event.verdict.toLowerCase()}`, ...result });
+    } catch (error) {
+        res.status(error.status || 400).json({ success: false, message: error.message || "Failed to simulate network event" });
+    }
+};
+
 const updateDomainPolicy = async (req, res, mode) => {
     const vesselId = req.body?.vessel;
     if (!mongoose.isValidObjectId(vesselId) || !canAccessVessel(req, vesselId)) {
@@ -164,4 +189,4 @@ const syncThreatFeed = async (req, res) => {
     }
 };
 
-module.exports = { getNetworkOverview, ingestNetworkEvent, blockDomain, whitelistDomain, updateSegmentation, failoverSatellite, syncThreatFeed };
+module.exports = { getNetworkOverview, ingestNetworkEvent, simulateNetworkEvent, blockDomain, whitelistDomain, updateSegmentation, failoverSatellite, syncThreatFeed };

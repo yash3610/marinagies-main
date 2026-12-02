@@ -24,6 +24,7 @@ const SOC = () => {
     const [incidents, setIncidents] = useState([]);
     const [vessels, setVessels] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
     const [lastUpdate, setLastUpdate] = useState(null);
 
     // =========================
@@ -31,6 +32,8 @@ const SOC = () => {
     // =========================
     const loadSecurityData = async () => {
         try {
+            setLoading(true);
+            setError("");
             const [alertsRes, incidentsRes, vesselsRes] =
                 await Promise.all([
                     api.get("/alerts"),
@@ -44,6 +47,7 @@ const SOC = () => {
             setLastUpdate(new Date());
         } catch (error) {
             console.error("SOC data error:", error);
+            setError(error.response?.data?.message || "Security data is unavailable. Check the backend connection and retry.");
         } finally {
             setLoading(false);
         }
@@ -302,6 +306,7 @@ const SOC = () => {
 
     return (
         <div className="space-y-5">
+            {error && <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-200"><span>{error}</span><button type="button" onClick={loadSecurityData} className="rounded-lg border border-red-300/30 px-3 py-1 text-xs">Retry</button></div>}
             {/* =====================================
           HEADER
       ===================================== */}
