@@ -251,7 +251,7 @@ const FleetOverview = () => {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="fleet-page space-y-6">
 
             {/* Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -259,7 +259,7 @@ const FleetOverview = () => {
                     <div className="flex items-center gap-2"><Anchor className="h-5 w-5 text-cyan-400" /><h1 className="text-2xl font-semibold text-white">Fleet Overview</h1></div>
                     <p className="mt-1 text-sm text-slate-500">Monitor and manage all registered vessels</p>
                 </div>
-                {canManage && <button type="button" onClick={openCreate} className="flex h-10 items-center justify-center gap-2 rounded-xl border border-cyan-300/20 bg-cyan-400/10 px-4 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/15"><Plus className="h-4 w-4" />Add Vessel</button>}
+                {canManage && <button type="button" onClick={openCreate} className="flex h-10 items-center justify-center gap-2 rounded-xl border border-teal-300/25 bg-teal-400/10 px-4 text-xs font-semibold text-teal-100 transition hover:border-teal-300/40 hover:bg-teal-400/20"><Plus className="h-4 w-4" />Add Vessel</button>}
             </div>
 
             {message && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-xs text-emerald-300">{message}</div>}
@@ -268,7 +268,7 @@ const FleetOverview = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
                 {/* Total */}
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                <div className="rounded-xl border border-[#2a4856] bg-[#132737] p-5">
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-xs text-slate-500">
@@ -287,7 +287,7 @@ const FleetOverview = () => {
                 </div>
 
                 {/* Online */}
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                <div className="rounded-xl border border-[#2a4856] bg-[#132737] p-5">
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-xs text-slate-500">
@@ -306,7 +306,7 @@ const FleetOverview = () => {
                 </div>
 
                 {/* Warning */}
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                <div className="rounded-xl border border-[#2a4856] bg-[#132737] p-5">
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-xs text-slate-500">
@@ -325,7 +325,7 @@ const FleetOverview = () => {
                 </div>
 
                 {/* Critical */}
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                <div className="rounded-xl border border-[#2a4856] bg-[#132737] p-5">
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-xs text-slate-500">
@@ -346,10 +346,10 @@ const FleetOverview = () => {
             </div>
 
             {/* Fleet Table */}
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+            <div className="overflow-hidden rounded-xl border border-[#2a4856] bg-[#102333]">
 
                 {/* Table Header */}
-                <div className="border-b border-slate-800 p-5">
+                <div className="border-b border-[#2a4856] bg-[#152b3a] p-5">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
                         <div>
@@ -362,10 +362,11 @@ const FleetOverview = () => {
                             </p>
                         </div>
 
-                        <label className="flex min-w-0 items-center gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-3 transition focus-within:border-cyan-400/35 sm:w-72">
-                            <Search className="w-4 h-4 text-slate-500" />
-                            <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search vessels" placeholder="Search vessel, IMO or destination" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-0 text-xs shadow-none outline-none focus:border-0" />
-                        </label>
+                        <div className="fleet-search flex h-11 min-w-0 items-center gap-2.5 rounded-xl border border-[#355465] bg-[#0b1d2c] px-3.5 transition-colors focus-within:border-teal-300/70 focus-within:ring-2 focus-within:ring-teal-300/10 sm:w-80">
+                            <Search className="h-4 w-4 shrink-0 text-teal-300/80" />
+                            <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search vessels" placeholder="Search vessel, IMO or destination" className="fleet-search-input h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-100 outline-none placeholder:text-slate-500" />
+                            {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear vessel search" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-white/10 hover:text-white"><X className="h-3.5 w-3.5" /></button>}
+                        </div>
 
                     </div>
                 </div>
@@ -375,7 +376,7 @@ const FleetOverview = () => {
                     <table className="w-full">
 
                         <thead>
-                            <tr className="border-b border-slate-800">
+                            <tr className="border-b border-[#2a4856] bg-[#102332]">
 
                                 <th className="text-left text-[11px] font-medium text-slate-500 px-5 py-4">
                                     Vessel
@@ -560,8 +561,8 @@ const useDialogLifecycle = (onClose) => {
 };
 
 const FormField = ({ label, required, ...props }) => <label className="block">
-    <span className="mb-1.5 block text-[10px] font-medium uppercase tracking-wider text-slate-500">{label}{required && <span className="text-red-400"> *</span>}</span>
-    <input required={required} {...props} className="h-10 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 text-xs text-slate-200 outline-none" />
+    <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}{required && <span className="text-red-400"> *</span>}</span>
+    <input required={required} {...props} className="h-11 w-full rounded-lg border border-[#355465] bg-[#091827] px-3 text-xs text-slate-100 outline-none placeholder:text-slate-500 focus:border-teal-300/50 focus:ring-2 focus:ring-teal-300/10 read-only:text-slate-400" />
 </label>;
 
 const FormSelect = ({ label, options, name, value, onChange }) => {
@@ -582,8 +583,8 @@ const FormSelect = ({ label, options, name, value, onChange }) => {
     }, [open]);
 
     return <div ref={rootRef} className="relative">
-        <span className="mb-1.5 block text-[10px] font-medium uppercase tracking-wider text-slate-500">{label}</span>
-        <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((current) => !current)} className={`flex h-10 w-full items-center justify-between rounded-lg border bg-slate-950 px-3 text-left text-xs text-slate-200 outline-none transition ${open ? "border-cyan-400/45 ring-2 ring-cyan-400/[0.07]" : "border-slate-800 hover:border-slate-700"}`}>
+        <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</span>
+        <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((current) => !current)} className={`flex h-11 w-full items-center justify-between rounded-lg border bg-[#091827] px-3 text-left text-xs text-slate-100 outline-none transition ${open ? "border-teal-300/50 ring-2 ring-teal-300/10" : "border-[#355465] hover:border-teal-300/40"}`}>
             <span>{(options.find((option) => (typeof option === "string" ? option : option.value) === value)?.label || value).replaceAll("_", " ")}</span><ChevronDown className={`h-3.5 w-3.5 text-slate-500 transition-transform duration-200 ${open ? "rotate-180 text-cyan-300" : ""}`} />
         </button>
         {open && <div role="listbox" className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-xl border border-white/[0.09] bg-[#07111f] p-1.5 shadow-[0_18px_45px_rgba(0,0,0,.6)]">
@@ -607,12 +608,13 @@ const VesselModal = ({ form, ports, editing, busy, error, onChange, onClose, onS
     useDialogLifecycle(requestClose);
     return createPortal(
         <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }} className={`ma-drawer-backdrop fixed inset-0 z-[2200] flex justify-end bg-slate-950/70 backdrop-blur-[3px] ${closing ? "ma-drawer-backdrop-out" : ""}`}>
-            <aside role="dialog" aria-modal="true" aria-label={editing ? "Edit vessel" : "Add vessel"} className={`ma-drawer-panel marine-scrollbar flex h-full w-full max-w-2xl flex-col overflow-y-auto overscroll-contain border-l border-white/[0.08] bg-[#08111f] shadow-[-28px_0_100px_rgba(0,0,0,.55)] ${closing ? "ma-drawer-panel-out" : ""}`}>
-                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.07] bg-[#08111f]/95 px-5 py-4 backdrop-blur-xl">
-                    <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300"><Ship className="h-5 w-5" /></div><div><h2 className="text-base font-semibold text-white">{editing ? "Edit Vessel" : "Add New Vessel"}</h2><p className="mt-0.5 text-[10px] text-slate-500">Identity, navigation and operational status</p></div></div>
+            <aside role="dialog" aria-modal="true" aria-label={editing ? "Edit vessel" : "Add vessel"} className={`ma-drawer-panel flex h-full w-full max-w-2xl flex-col overflow-hidden border-l border-[#2a4856] bg-[#0e1e2c] shadow-[-28px_0_100px_rgba(0,0,0,.55)] ${closing ? "ma-drawer-panel-out" : ""}`}>
+                <div className="z-10 flex shrink-0 items-center justify-between border-b border-[#2a4856] bg-[#132737] px-5 py-4">
+                    <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-400/10 text-teal-300"><Ship className="h-5 w-5" /></div><div><h2 className="text-base font-semibold text-white">{editing ? "Edit Vessel" : "Add New Vessel"}</h2><p className="mt-0.5 text-[10px] text-slate-400">Identity, navigation and operational status</p></div></div>
                     <button type="button" aria-label="Close vessel form" onClick={requestClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white/[0.06] hover:text-white"><X className="h-4 w-4" /></button>
                 </div>
-                <form onSubmit={onSubmit} className="space-y-5 p-5">
+                <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+                    <div className="marine-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5 pb-8">
                     {error && <div className="rounded-lg border border-red-400/20 bg-red-400/[0.06] px-3 py-2.5 text-xs text-red-300">{error}</div>}
                     <section><h3 className="mb-3 text-xs font-semibold text-slate-200">Vessel identity</h3><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <FormField label="Vessel name" required name="name" value={form.name} onChange={onChange} placeholder="MV MarineAegis" />
@@ -636,9 +638,10 @@ const VesselModal = ({ form, ports, editing, busy, error, onChange, onClose, onS
                         <FormField label="Destination latitude" readOnly type="number" name="destinationLatitude" value={form.destinationLatitude} onChange={onChange} />
                         <FormField label="Destination longitude" readOnly type="number" name="destinationLongitude" value={form.destinationLongitude} onChange={onChange} />
                     </div></section>
-                    <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-white/[0.07] bg-[#08111f]/95 px-5 py-4 backdrop-blur-xl">
+                    </div>
+                    <div className="flex shrink-0 justify-end gap-2 border-t border-[#2a4856] bg-[#132737] px-5 py-4">
                         <button type="button" disabled={busy} onClick={requestClose} className="rounded-lg border border-slate-700 px-4 py-2.5 text-xs text-slate-400">Cancel</button>
-                        <button type="submit" disabled={busy} className="flex min-w-28 items-center justify-center gap-2 rounded-lg border border-cyan-300/20 bg-cyan-400/10 px-4 py-2.5 text-xs font-semibold text-cyan-200 disabled:opacity-50">{busy && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}{editing ? "Save Changes" : "Add Vessel"}</button>
+                        <button type="submit" disabled={busy} className="flex min-w-28 items-center justify-center gap-2 rounded-lg border border-teal-300/30 bg-teal-400/15 px-4 py-2.5 text-xs font-semibold text-teal-100 transition hover:bg-teal-400/25 disabled:opacity-50">{busy && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}{editing ? "Save Changes" : "Add Vessel"}</button>
                     </div>
                 </form>
             </aside>

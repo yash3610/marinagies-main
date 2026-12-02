@@ -347,12 +347,11 @@ const DashboardHome = () => {
                     return (
                         <div
                             key={card.title}
-                            className="relative min-h-[104px] rounded-md border border-slate-800 bg-[#07111f] px-4 py-4 transition-colors duration-200 hover:border-slate-700 hover:bg-[#0a1728]"
+                            className="dashboard-overview-kpi relative min-h-[104px] rounded-xl border border-slate-800 bg-[#07111f] px-4 py-4 transition-colors duration-200 hover:border-slate-700"
                         >
-                            <div className="absolute right-0 top-0 h-4 w-4 bg-[#020617]" />
-                            <div className="absolute -right-2 -top-2 flex h-16 w-16 items-center justify-center rounded-full bg-[#020617]">
+                            <div className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl">
                                 <div
-                                    className={`flex h-10 w-10 items-center justify-center rounded-full ${card.iconBg} shadow-[0_6px_16px_rgba(0,0,0,0.18)]`}
+                                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${card.iconBg}`}
                                 >
                                     <Icon
                                         className={`w-5 h-5 ${card.iconColor}`}
@@ -545,8 +544,9 @@ const DashboardHome = () => {
                     title="Fleet Risk Distribution"
                     subtitle="Current vessel risk classification"
                     icon={ShieldAlert}
+                    contentClassName="p-5"
                 >
-                    <div className="space-y-3">
+                    <div className="space-y-4">
                         <RiskBar
                             label="Low Risk"
                             value={stats?.lowRiskVessels || 0}
@@ -581,6 +581,7 @@ const DashboardHome = () => {
                     title="System Status"
                     subtitle="MARINEAEGIS platform health"
                     icon={Server}
+                    contentClassName="p-5"
                     right={
                         <div className="flex items-center gap-1.5 text-[10px] text-emerald-400">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -588,7 +589,7 @@ const DashboardHome = () => {
                         </div>
                     }
                 >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <SystemStatusRow
                             icon={Server}
                             name="Backend API"
@@ -633,7 +634,7 @@ const DashboardPanel = ({
     contentClassName = "",
 }) => {
     return (
-        <section className={`rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden ${className}`}>
+        <section className={`dashboard-overview-panel rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden ${className}`}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
                 <div className="flex items-center gap-2 min-w-0">
                     <Icon className="w-4 h-4 text-cyan-400 shrink-0" />
@@ -1405,17 +1406,17 @@ const RiskBar = ({
 
     return (
         <div>
-            <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] text-slate-500">
+            <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-slate-300">
                     {label}
                 </span>
 
-                <span className="text-[10px] text-slate-400">
-                    {value}
+                <span className="text-xs font-semibold tabular-nums text-slate-200">
+                    {value} <span className="font-normal text-slate-500">({percentage}%)</span>
                 </span>
             </div>
 
-            <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-2 overflow-hidden rounded-full bg-slate-900/80">
                 <div
                     className={`h-full rounded-full transition-all duration-700 ${color}`}
                     style={{
@@ -1437,19 +1438,19 @@ const SystemStatusRow = ({
     status,
 }) => {
     return (
-        <div className="flex items-center justify-between py-3 border-b border-slate-800 last:border-0">
-            <div className="flex items-center gap-2">
-                <Icon className="w-3.5 h-3.5 text-slate-500" />
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-slate-950/30 px-3 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+                <Icon className="h-4 w-4 shrink-0 text-teal-300" />
 
-                <span className="text-[10px] text-slate-400">
+                <span className="truncate text-xs text-slate-300">
                     {name}
                 </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
 
-                <span className="text-[9px] text-emerald-400">
+                <span className="text-[10px] font-medium text-emerald-400">
                     {status}
                 </span>
             </div>

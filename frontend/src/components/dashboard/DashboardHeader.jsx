@@ -124,6 +124,7 @@ const DashboardHeader = ({ onMenu }) => {
 
     const activeAlerts = alerts.filter((alert) => alert.status !== "RESOLVED");
     const hasCriticalAlert = activeAlerts.some((alert) => alert.severity === "CRITICAL");
+    const userInitials = (user?.name || "Operator").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
     const markAllRead = () => {
         const seenAt = Date.now();
@@ -158,32 +159,35 @@ const DashboardHeader = ({ onMenu }) => {
             </div>
 
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-                <div className={`hidden items-center gap-2 rounded-xl border px-3 py-2 lg:flex ${hasCriticalAlert ? "border-red-500/20 bg-red-500/[0.06]" : "border-emerald-500/15 bg-emerald-500/[0.04]"}`}>
-                    <span className={`w-2 h-2 rounded-full animate-pulse ${hasCriticalAlert ? "bg-red-400" : "bg-emerald-400"}`} />
-                    <span className={`text-xs ${hasCriticalAlert ? "text-red-400" : "text-emerald-400"}`}>
+                <div className={`hidden h-10 items-center gap-2.5 rounded-xl border px-3.5 lg:flex ${hasCriticalAlert ? "border-red-500/20 bg-red-500/[0.07]" : "border-emerald-500/20 bg-emerald-500/[0.06]"}`}>
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${hasCriticalAlert ? "bg-red-400 shadow-[0_0_10px_rgba(248,113,113,0.55)]" : "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.45)]"}`} />
+                    <span className={`whitespace-nowrap text-[11px] font-medium ${hasCriticalAlert ? "text-red-300" : "text-emerald-300"}`}>
                         {hasCriticalAlert ? "Critical Alert Active" : activeAlerts.length ? `${activeAlerts.length} Active Alerts` : "Systems Operational"}
                     </span>
                 </div>
-                <div className="hidden h-8 w-px bg-white/[0.06] sm:block" />
-                <div className="hidden text-right xl:block"><p className="text-[11px] font-medium text-slate-300">{user?.name || "Operator"}</p><p className="mt-0.5 text-[9px] uppercase tracking-wide text-slate-600">{String(user?.role || "USER").replaceAll("_", " ")}</p></div>
+                <div className="flex h-11 items-center gap-2.5 rounded-xl border border-slate-700/60 bg-slate-800/30 px-2.5 shadow-sm shadow-black/10">
+                    <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-400/10 text-[11px] font-bold text-cyan-300">{userInitials}</span>
+                    <div className="hidden min-w-0 text-left xl:block">
+                        <p className="max-w-36 truncate text-[11px] font-semibold leading-4 text-slate-200">{user?.name || "Operator"}</p>
+                        <p className="text-[9px] font-medium uppercase tracking-[0.08em] text-slate-500">{String(user?.role || "USER").replaceAll("_", " ")}</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+                    aria-expanded={isOpen}
+                    onClick={toggleNotifications}
+                    className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-cyan-400 ${isOpen ? "border-cyan-400/50 bg-cyan-400/15 text-cyan-200" : "border-slate-600/70 bg-slate-800/50 text-slate-200 hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"}`}
+                >
+                    <Bell className="h-5 w-5" strokeWidth={2} />
+                    {unreadCount > 0 && (
+                        <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-[#07101d] bg-red-500 px-0.5 text-[9px] font-bold leading-none text-white">
+                            {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
+                    )}
+                </button>
 
-                <div className="relative">
-                    <button
-                        type="button"
-                        aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
-                        aria-expanded={isOpen}
-                        onClick={toggleNotifications}
-                        className={`relative w-10 h-10 rounded-xl border flex items-center justify-center transition ${isOpen ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.12)]" : "border-slate-700 text-slate-400 hover:text-cyan-300 hover:border-cyan-500/40 hover:bg-cyan-500/5"}`}
-                    >
-                        <Bell className="w-4 h-4" />
-                        {unreadCount > 0 && (
-                            <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full border-2 border-[#07111f] bg-red-500 text-[9px] font-bold leading-4 text-white flex items-center justify-center">
-                                {unreadCount > 99 ? "99+" : unreadCount}
-                            </span>
-                        )}
-                    </button>
-
-                    {isOpen && createPortal(<>
+                {isOpen && createPortal(<>
                         <button type="button" aria-label="Close notifications" onClick={() => setIsOpen(false)} className="fixed inset-0 z-[1900] cursor-default bg-slate-950/45 backdrop-blur-[2px]" />
                         <aside role="dialog" aria-modal="true" aria-label="Notifications" className="fixed inset-x-3 bottom-3 top-3 z-[2000] flex overflow-hidden rounded-2xl border border-cyan-300/10 bg-[#07111f]/98 shadow-[0_28px_100px_rgba(0,0,0,0.7)] backdrop-blur-2xl sm:inset-x-auto sm:right-4 sm:w-[25rem]">
                           <div className="flex min-w-0 flex-1 flex-col">
@@ -238,7 +242,6 @@ const DashboardHeader = ({ onMenu }) => {
                           </div>
                         </aside>
                     </>, document.body)}
-                </div>
             </div>
         </header>
     );

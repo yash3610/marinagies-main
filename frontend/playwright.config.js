@@ -12,8 +12,8 @@ const backendEnvironment = {
   RECOVERY_ENCRYPTION_KEY: "e2e-recovery-key-with-at-least-32-characters",
   OBSERVABILITY_KEY: "e2e-observability-key-with-at-least-32-characters",
   ENABLE_TELEMETRY_SIMULATOR: "false",
-  ML_SERVICE_URL: "",
-  ML_SERVICE_KEY: "",
+  ML_SERVICE_URL: process.env.E2E_ML_SERVICE_URL || "",
+  ML_SERVICE_KEY: process.env.E2E_ML_SERVICE_KEY || "",
   NODE_ENV: "test",
 };
 

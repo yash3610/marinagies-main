@@ -4,22 +4,31 @@ This private FastAPI service trains and serves the specialized GhostTrace, Agent
 
 ## Run with Docker
 
-Set the same random secret (minimum 32 characters) in the backend `ML_SERVICE_KEY` and the ML container. Then:
+On Windows, start Docker Desktop, then run this from the repository root:
 
 ```powershell
-docker build -t marineaegis-ml ./ml-service
-docker run --rm -p 8000:8000 -e ML_SERVICE_KEY="replace-with-a-long-random-secret" -v marineaegis-ml-artifacts:/service/artifacts marineaegis-ml
+powershell -NoProfile -ExecutionPolicy Bypass -File ml-service/start.ps1
 ```
 
-Configure the backend with `ML_SERVICE_URL=http://127.0.0.1:8000`. Do not expose port 8000 publicly in production; allow only backend-to-ML traffic.
+The script creates a random `ML_SERVICE_KEY` in the ignored `backend/.env` if needed, sets `ML_SERVICE_URL=http://127.0.0.1:8000`, builds the image, starts the container, and checks `/health`. Restart the Node backend after the first run so it reads the new key. Then choose **Python specialized** in ML Training Lab. Model artifacts persist in the Docker volume. Keep the Python service bound to loopback; do not expose port 8000 publicly.
+
+To inspect or stop it:
+
+```powershell
+docker compose --env-file backend/.env -f docker-compose.ml.yml ps
+docker compose --env-file backend/.env -f docker-compose.ml.yml logs ml-service
+docker compose --env-file backend/.env -f docker-compose.ml.yml down
+```
 
 ## Local Python environment
 
 ```powershell
-py -m venv ml-service/.venv
+py -3.12 -m venv ml-service/.venv
 ml-service/.venv/Scripts/python -m pip install -r ml-service/requirements-dev.txt
-$env:ML_SERVICE_KEY="replace-with-a-long-random-secret"
+$env:ML_SERVICE_KEY="same-secret-as-backend-env-at-least-32-characters"
 ml-service/.venv/Scripts/python -m uvicorn app.main:app --app-dir ml-service --port 8000
 ```
+
+Windows Application Control may block locally installed Python native libraries. If that happens, use Docker. Local Python setup does not generate or synchronize the service key for you.
 
 Artifacts are intentionally ignored by Git. Dataset and artifact hashes, evaluation metrics, model cards and deployment versions are stored by the Node backend in MongoDB.

@@ -23,6 +23,7 @@ const Reports = () => {
     const [alerts, setAlerts] = useState([]);
     const [incidents, setIncidents] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
     const [reportType, setReportType] =
         useState("SECURITY_SUMMARY");
@@ -32,6 +33,10 @@ const Reports = () => {
 
     const [selectedVessel, setSelectedVessel] =
         useState("ALL");
+
+    const scopedVessels = useMemo(() => selectedVessel === "ALL"
+        ? vessels
+        : vessels.filter((vessel) => vessel._id === selectedVessel), [vessels, selectedVessel]);
 
     const loadReportData = useCallback(async () => {
         try {
@@ -55,11 +60,13 @@ const Reports = () => {
             setIncidents(
                 incidentRes.data?.incidents || []
             );
+            setError("");
         } catch (error) {
             console.error(
                 "Report data loading error:",
                 error
             );
+            setError(error.response?.data?.message || "Report data could not be loaded. Try refreshing.");
         } finally {
             setLoading(false);
         }
@@ -286,15 +293,15 @@ const Reports = () => {
                     : "Fleet Risk Report";
 
     return (
-        <div className="space-y-5">
+        <div className="reports-page space-y-5">
             {/* ========================================
           HEADER
       ======================================== */}
 
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/10">
-                        <FileBarChart className="h-5 w-5 text-cyan-400" />
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-teal-300/25 bg-teal-400/10">
+                        <FileBarChart className="h-5 w-5 text-teal-300" />
                     </div>
 
                     <div>
@@ -309,10 +316,10 @@ const Reports = () => {
                     </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2 print:hidden">
                     <button
                         onClick={loadReportData}
-                        className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs text-slate-400 transition hover:border-slate-700 hover:text-white"
+                        className="flex items-center gap-2 rounded-lg border border-[#355465] bg-[#132737] px-3 py-2 text-xs text-slate-300 transition hover:border-teal-300/35 hover:text-white"
                     >
                         <RefreshCw
                             className={`h-3.5 w-3.5 ${loading
@@ -325,7 +332,7 @@ const Reports = () => {
 
                     <button
                         onClick={printReport}
-                        className="flex items-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-medium text-cyan-400 transition hover:bg-cyan-400/15"
+                        className="flex items-center gap-2 rounded-lg border border-teal-300/30 bg-teal-400/10 px-3 py-2 text-xs font-medium text-teal-200 transition hover:bg-teal-400/20"
                     >
                         <Printer className="h-3.5 w-3.5" />
                         Print Report
@@ -333,13 +340,15 @@ const Reports = () => {
                 </div>
             </div>
 
+            {error && <div role="alert" className="rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-xs text-red-200 print:hidden">{error}</div>}
+
             {/* ========================================
           REPORT CONTROLS
       ======================================== */}
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 print:hidden">
+            <div className="rounded-xl border border-[#2a4856] bg-[#132737] p-4 sm:p-5 print:hidden">
                 <div className="mb-4 flex items-center gap-2">
-                    <Filter className="h-4 w-4 text-cyan-400" />
+                    <Filter className="h-4 w-4 text-teal-300" />
 
                     <span className="text-sm font-semibold text-white">
                         Report Configuration
@@ -404,13 +413,13 @@ const Reports = () => {
 
             <div
                 id="security-report"
-                className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950"
+                className="overflow-hidden rounded-2xl border border-[#2a4856] bg-[#102333]"
             >
                 {/* REPORT HEADER */}
 
-                <div className="relative overflow-hidden border-b border-slate-800 p-6 md:p-8">
+                <div className="relative overflow-hidden border-b border-[#2a4856] bg-gradient-to-r from-[#173448] to-[#102333] p-5 sm:p-6">
                     <div
-                        className="pointer-events-none absolute inset-0 opacity-20"
+                        className="pointer-events-none absolute inset-0 opacity-10"
                         style={{
                             backgroundImage:
                                 "linear-gradient(rgba(34,211,238,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,.12) 1px, transparent 1px)",
@@ -420,7 +429,7 @@ const Reports = () => {
 
                     <div className="relative flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
                         <div>
-                            <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.25em] text-cyan-400">
+                            <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.25em] text-teal-300">
                                 <ShieldAlert className="h-4 w-4" />
                                 MARINEAEGIS
                             </div>
@@ -429,7 +438,7 @@ const Reports = () => {
                                 {reportTitle}
                             </h2>
 
-                            <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-500">
+                            <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-300">
                                 Autonomous maritime cyber defense
                                 and intelligence assessment based
                                 on current vessel, alert and incident
@@ -437,7 +446,7 @@ const Reports = () => {
                             </p>
                         </div>
 
-                        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                        <div className="min-w-32 rounded-xl border border-[#3a5c69] bg-[#0b2030]/80 p-3.5">
                             <p className="text-[9px] uppercase tracking-wider text-slate-600">
                                 Generated
                             </p>
@@ -453,7 +462,7 @@ const Reports = () => {
                                 )}
                             </p>
 
-                            <p className="mt-1 text-[10px] text-cyan-400">
+                            <p className="mt-1 text-[10px] text-teal-300">
                                 LIVE DATASET
                             </p>
                         </div>
@@ -462,16 +471,16 @@ const Reports = () => {
 
                 {/* EXECUTIVE SUMMARY */}
 
-                <div className="border-b border-slate-800 p-6 md:p-8">
-                    <div className="mb-5 flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-cyan-400" />
+                <div className="border-b border-[#2a4856] bg-[#132b3b] p-5 sm:p-6">
+                    <div className="mb-3 flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-teal-300" />
 
                         <h3 className="font-semibold text-white">
                             Executive Summary
                         </h3>
                     </div>
 
-                    <p className="max-w-4xl text-sm leading-7 text-slate-400">
+                    <p className="max-w-5xl text-sm leading-6 text-slate-300">
                         The current fleet security posture
                         contains{" "}
                         <span className="font-semibold text-white">
@@ -488,7 +497,7 @@ const Reports = () => {
                             : "No critical incidents are currently recorded in this reporting scope."}{" "}
                         The average automated detection
                         confidence is{" "}
-                        <span className="font-semibold text-cyan-400">
+                        <span className="font-semibold text-teal-300">
                             {stats.averageConfidence}%
                         </span>
                         .
@@ -497,7 +506,7 @@ const Reports = () => {
 
                 {/* KPI */}
 
-                <div className="grid grid-cols-2 border-b border-slate-800 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 border-b border-[#2a4856] p-5 sm:p-6 md:grid-cols-4">
                     <ReportKPI
                         icon={Siren}
                         label="Total Alerts"
@@ -529,7 +538,7 @@ const Reports = () => {
 
                 {/* ANALYTICS */}
 
-                <div className="grid grid-cols-1 gap-4 border-b border-slate-800 p-6 md:p-8 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 border-b border-[#2a4856] p-5 sm:p-6 lg:grid-cols-2">
                     {/* Alert Severity */}
 
                     <ReportPanel
@@ -632,7 +641,7 @@ const Reports = () => {
 
                 {/* THREATS + FLEET */}
 
-                <div className="grid grid-cols-1 gap-4 border-b border-slate-800 p-6 md:p-8 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 border-b border-[#2a4856] p-5 sm:p-6 lg:grid-cols-2">
                     {/* Threat categories */}
 
                     <ReportPanel
@@ -696,7 +705,7 @@ const Reports = () => {
                         title="Fleet Risk Snapshot"
                     >
                         <div className="space-y-3">
-                            {vessels.map((vessel) => (
+                            {scopedVessels.map((vessel) => (
                                 <div
                                     key={vessel._id}
                                     className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/30 p-3"
@@ -742,7 +751,7 @@ const Reports = () => {
 
                 {/* RECENT INCIDENTS */}
 
-                <div className="p-6 md:p-8">
+                <div className="p-5 sm:p-6">
                     <div className="mb-5 flex items-center justify-between">
                         <div className="flex items-center gap-2">
                             <Clock3 className="h-4 w-4 text-orange-400" />
@@ -892,14 +901,14 @@ const ReportKPI = ({
     };
 
     return (
-        <div className="border-r border-slate-800 p-5 last:border-r-0">
+        <div className="rounded-xl border border-[#2a4856] bg-[#0c2030] p-4">
             <div
                 className={`flex h-8 w-8 items-center justify-center rounded-lg ${styles[type]}`}
             >
                 <Icon className="h-4 w-4" />
             </div>
 
-            <p className="mt-4 text-[10px] uppercase tracking-wider text-slate-600">
+            <p className="mt-3 text-[10px] uppercase tracking-wider text-slate-400">
                 {label}
             </p>
 
@@ -920,9 +929,9 @@ const ReportPanel = ({
     children,
 }) => {
     return (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/30 p-5">
+        <div className="rounded-xl border border-[#2a4856] bg-[#132b3b] p-5">
             <div className="mb-5 flex items-center gap-2">
-                <Icon className="h-4 w-4 text-cyan-400" />
+                <Icon className="h-4 w-4 text-teal-300" />
 
                 <h3 className="text-sm font-semibold text-white">
                     {title}
@@ -1001,16 +1010,17 @@ const ReportSelect = ({
 }) => {
     return (
         <div>
-            <label className="mb-2 block text-[10px] uppercase tracking-wider text-slate-600">
+            <label className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-slate-400">
                 {label}
             </label>
 
             <DarkSelect
+                aria-label={label}
                 value={value}
                 onChange={(e) =>
                     onChange(e.target.value)
                 }
-                className="h-10 w-full rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs text-slate-300 outline-none focus:border-cyan-400/40"
+                className="h-11 w-full rounded-lg border border-[#355465] bg-[#0b1d2c] px-3 text-xs text-slate-100 outline-none focus:border-teal-300/50"
             >
                 {options.map(
                     ([optionValue, optionLabel]) => (

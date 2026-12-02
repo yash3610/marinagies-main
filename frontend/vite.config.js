@@ -21,11 +21,11 @@ export default defineConfig(({ mode }) => {
   const target = env.BACKEND_PROXY_URL || "http://localhost:5000";
   const proxy = {
     "/api": { target, changeOrigin: true },
-    "/socket.io": { target, ws: true, changeOrigin: true },
   };
 
   return {
     envDir,
+    define: { __LOCAL_SOCKET_URL__: JSON.stringify(target) },
     plugins: [dashboardEntry(), react(), tailwindcss()],
     server: { proxy },
     preview: { proxy },

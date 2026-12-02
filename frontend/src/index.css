@@ -93,19 +93,71 @@ body {
   color: #38bdf8 !important;
 }
 
+/* Dashboard palette: warm navy surfaces, restrained teal accents. */
+.dashboard-frame .dashboard-sidebar {
+  background: #101c2b !important;
+  border-right-color: rgba(155, 178, 199, 0.14) !important;
+}
+
+.dashboard-frame .dashboard-header {
+  background: #101c2b !important;
+  border-bottom-color: rgba(155, 178, 199, 0.14) !important;
+}
+
+.dashboard-frame .dashboard-sidebar nav a[aria-current="page"] {
+  background: rgba(95, 198, 192, 0.11) !important;
+  color: #b5efea !important;
+  box-shadow: inset 3px 0 0 #5fc6c0, inset 0 0 0 1px rgba(95, 198, 192, 0.16) !important;
+}
+
+.dashboard-frame .dashboard-sidebar nav a:not([aria-current="page"]):hover {
+  background: rgba(154, 178, 199, 0.08);
+}
+
+.dashboard-frame .dashboard-overview-kpi,
+.dashboard-frame .dashboard-overview-panel {
+  background: #142334 !important;
+  border-color: var(--ma-border) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+}
+
+.dashboard-frame .dashboard-overview-kpi:hover,
+.dashboard-frame .dashboard-overview-panel:hover {
+  border-color: var(--ma-border-hover) !important;
+}
+
+.dashboard-frame .dashboard-overview-panel > div:first-child {
+  background: #192b3d;
+  border-bottom-color: var(--ma-border) !important;
+}
+
+.dashboard-frame .dashboard-content .text-cyan-400,
+.dashboard-frame .dashboard-content .text-cyan-300 {
+  color: #65c9c2;
+}
+
+.dashboard-frame .dashboard-content .text-slate-500,
+.dashboard-frame .dashboard-content .text-slate-600 {
+  color: #91a5b7;
+}
+
+.dashboard-frame .dashboard-overview-panel .leaflet-tile {
+  filter: brightness(0.84) saturate(0.77);
+}
+
 /* ========================================================= */
 /* MARINEAEGIS DASHBOARD DESIGN SYSTEM                        */
 /* ========================================================= */
 
 :root {
   color-scheme: dark;
-  --ma-bg: #050a12;
-  --ma-panel: rgba(10, 20, 34, 0.78);
-  --ma-panel-strong: rgba(9, 18, 31, 0.94);
-  --ma-border: rgba(148, 163, 184, 0.1);
-  --ma-border-hover: rgba(103, 232, 249, 0.2);
-  --ma-text-muted: #748198;
-  --ma-accent: #67e8f9;
+  --ma-bg: #0b1420;
+  --ma-panel: #111f2e;
+  --ma-panel-strong: #152536;
+  --ma-border: rgba(154, 178, 199, 0.17);
+  --ma-border-hover: rgba(79, 184, 186, 0.34);
+  --ma-text-muted: #9aabba;
+  --ma-accent: #5fc6c0;
 }
 
 body {
@@ -123,8 +175,8 @@ body {
   position: relative;
   isolation: isolate;
   background:
-    radial-gradient(circle at 82% -15%, rgba(14, 165, 233, 0.1), transparent 31rem),
-    radial-gradient(circle at 12% 95%, rgba(59, 130, 246, 0.07), transparent 28rem),
+    radial-gradient(circle at 80% -12%, rgba(38, 116, 132, 0.11), transparent 34rem),
+    radial-gradient(circle at 18% 100%, rgba(54, 96, 120, 0.08), transparent 30rem),
     var(--ma-bg);
 }
 
@@ -213,9 +265,9 @@ body {
 .dashboard-content [class*="bg-slate-950/70"],
 .dashboard-content [class*="bg-slate-900/40"],
 .dashboard-content [class*="bg-slate-950/60"] {
-  background: linear-gradient(145deg, rgba(12, 24, 40, 0.82), rgba(7, 15, 27, 0.74));
+  background: linear-gradient(145deg, #152536, #111e2d);
   border-color: var(--ma-border);
-  box-shadow: 0 12px 38px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.018);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.025);
   backdrop-filter: blur(15px);
 }
 
@@ -284,6 +336,59 @@ body {
 .netguard-input:focus {
   border-color: rgba(34, 211, 238, 0.48) !important;
   box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.08) !important;
+}
+
+.dashboard-content .fleet-search .fleet-search-input,
+.dashboard-content .fleet-search .fleet-search-input:hover,
+.dashboard-content .fleet-search .fleet-search-input:focus,
+.dashboard-content .fleet-search .fleet-search-input:focus-visible {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+@media print {
+  body:has(.reports-page) .dashboard-frame,
+  body:has(.reports-page) .dashboard-frame main,
+  body:has(.reports-page) .dashboard-content {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+    padding: 0 !important;
+  }
+
+  body:has(.reports-page) .dashboard-frame::before,
+  body:has(.reports-page) .dashboard-sidebar,
+  body:has(.reports-page) .dashboard-frame main > :not(.dashboard-content),
+  body:has(.reports-page) .reports-page > :not(#security-report) {
+    display: none !important;
+  }
+
+  body:has(.reports-page) .reports-page,
+  body:has(.reports-page) #security-report {
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: white !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+
+  body:has(.reports-page) #security-report * {
+    color: #172033 !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border-color: #d4dce5 !important;
+  }
+
+  body:has(.reports-page) #security-report > div {
+    break-inside: avoid;
+  }
 }
 
 .user-drawer-input {

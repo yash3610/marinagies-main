@@ -1,27 +1,194 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, Beaker, BrainCircuit, CheckCircle2, Clock3, Cpu, Play, RefreshCw, RotateCcw, ShieldCheck, Ship, XCircle } from "lucide-react";
 import DarkSelect from "../components/ui/DarkSelect";
-import { useCallback, useEffect, useState } from "react";
-import { Beaker, BrainCircuit, CheckCircle2, Play, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import api from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 
-const inputClass = "h-10 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 text-xs text-slate-300";
-const metric = (value) => value == null ? "—" : `${(Number(value) * 100).toFixed(1)}%`;
+const metric = (value) => value == null ? "--" : `${(Number(value) * 100).toFixed(1)}%`;
+const dateTime = (value) => value ? new Date(value).toLocaleString() : "--";
+const inputClass = "h-11 w-full rounded-xl border border-[#355465] bg-[#091827] px-3 text-sm text-slate-100 outline-none focus:border-teal-300/50";
+const statusClass = (status) => status === "ACTIVE" || status === "PASSED" || status === "APPLIED"
+    ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
+    : status === "VALIDATED" || status === "PENDING"
+        ? "border-teal-300/25 bg-teal-400/10 text-teal-200"
+        : "border-amber-400/25 bg-amber-400/10 text-amber-300";
+
 const MLLab = () => {
-    const { hasPermission } = useAuth(); const [runs, setRuns] = useState([]); const [models, setModels] = useState([]); const [modules, setModules] = useState([]);
-    const [module, setModule] = useState("GHOSTTRACE"); const [engine, setEngine] = useState("NODE"); const [pythonAvailable, setPythonAvailable] = useState(false); const [sampleCount, setSampleCount] = useState(800); const [seed, setSeed] = useState(1701);
-    const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [message, setMessage] = useState("");
-    const load = useCallback(async () => { try { setLoading(true); setError(""); const [response, health] = await Promise.all([api.get("/intelligence"), api.get("/intelligence/ml/health")]); setRuns(response.data?.trainingRuns || []); setModels((response.data?.models || []).filter((item) => item.learningType === "TRAINED_MODEL")); const choices = response.data?.mlModules || []; const available = Boolean(health.data?.available); setPythonAvailable(available); setEngine((current) => available && current === "NODE" ? "PYTHON" : current); setModules(choices); setModule((current) => choices.includes(current) ? current : choices[0] || "GHOSTTRACE"); } catch (requestError) { setError(requestError.response?.data?.message || "Failed to load ML Lab"); } finally { setLoading(false); } }, []);
-    useEffect(() => { const timer = window.setTimeout(load, 0); return () => window.clearTimeout(timer); }, [load]);
-    const run = async (request) => { try { setBusy(true); setError(""); setMessage(""); const response = await request(); setMessage(response.data?.message || "Operation complete"); await load(); } catch (requestError) { setError(requestError.response?.data?.message || "ML operation failed"); } finally { setBusy(false); } };
+    const { hasPermission } = useAuth();
+    const canManage = hasPermission("fleet-learning:manage");
+    const [runs, setRuns] = useState([]);
+    const [models, setModels] = useState([]);
+    const [deployments, setDeployments] = useState([]);
+    const [modules, setModules] = useState([]);
+    const [module, setModule] = useState("GHOSTTRACE");
+    const [engine, setEngine] = useState("NODE");
+    const [pythonHealth, setPythonHealth] = useState({ configured: false, available: false });
+    const [sampleCount, setSampleCount] = useState("800");
+    const [seed, setSeed] = useState("1701");
+    const [selectedModelId, setSelectedModelId] = useState("");
+    const [features, setFeatures] = useState({});
+    const [prediction, setPrediction] = useState(null);
+    const [busy, setBusy] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [message, setMessage] = useState("");
+
+    const load = useCallback(async () => {
+        setLoading(true);
+        const [overview, health] = await Promise.allSettled([
+            api.get("/intelligence"),
+            api.get("/intelligence/ml/health"),
+        ]);
+        if (overview.status === "fulfilled") {
+            const data = overview.value.data || {};
+            const trained = (data.models || []).filter((item) => item.learningType === "TRAINED_MODEL");
+            setRuns(data.trainingRuns || []);
+            setModels(trained);
+            setDeployments(data.deployments || []);
+            setModules(data.mlModules || []);
+            setModule((current) => data.mlModules?.includes(current) ? current : data.mlModules?.[0] || "GHOSTTRACE");
+            setSelectedModelId((current) => trained.some((item) => item._id === current) ? current : trained[0]?._id || "");
+            setError("");
+        } else {
+            setError(overview.reason?.response?.data?.message || "Could not load training runs and model registry.");
+        }
+        setPythonHealth(health.status === "fulfilled" ? health.value.data : { configured: false, available: false });
+        setLoading(false);
+    }, []);
+
+    useEffect(() => {
+        const timer = window.setTimeout(load, 0);
+        return () => window.clearTimeout(timer);
+    }, [load]);
+
+    const selectedModel = useMemo(() => models.find((item) => item._id === selectedModelId) || null, [models, selectedModelId]);
+    const modelDeployments = useMemo(() => deployments.filter((item) => item.modelKey === selectedModel?.modelKey), [deployments, selectedModel]);
+    const featureNames = selectedModel?.artifact?.featureNames || [];
+
+    const perform = async (key, request, fallback) => {
+        setBusy(key);
+        setError("");
+        setMessage("");
+        try {
+            const response = await request();
+            setMessage(response.data?.message || fallback);
+            if (response.data?.model?._id) setSelectedModelId(response.data.model._id);
+            await load();
+        } catch (requestError) {
+            setError(requestError.response?.data?.message || requestError.message || "Operation failed.");
+        } finally {
+            setBusy("");
+        }
+    };
+
+    const train = () => {
+        const count = Number(sampleCount);
+        const numericSeed = Number(seed);
+        if (!Number.isInteger(count) || count < 100 || count > 5000) return setError("Samples must be a whole number from 100 to 5000.");
+        if (!Number.isSafeInteger(numericSeed) || seed === "") return setError("Seed must be a whole number.");
+        if (engine === "PYTHON" && !pythonHealth.available) return setError("Start and configure the Python ML service first, or choose Node baseline.");
+        perform("train", () => api.post("/intelligence/ml/train", { module, engine, sampleCount: count, seed: numericSeed }), "Training finished.");
+    };
+
+    const preview = async () => {
+        if (!selectedModel || !featureNames.length) return;
+        const values = Object.fromEntries(featureNames.map((name) => [name, Number(features[name] ?? 0)]));
+        if (Object.values(values).some((value) => !Number.isFinite(value) || value < 0 || value > 1)) return setError("Inference features must be numbers from 0 to 1.");
+        setBusy("infer");
+        setError("");
+        setPrediction(null);
+        try {
+            const response = await api.post(`/intelligence/ml/models/${selectedModel._id}/infer`, { features: values });
+            setPrediction(response.data);
+        } catch (requestError) {
+            setError(requestError.response?.data?.message || "Inference preview failed.");
+        } finally {
+            setBusy("");
+        }
+    };
+
     return <div className="space-y-5">
-        <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl border border-purple-400/20 bg-purple-400/10"><BrainCircuit className="h-5 w-5 text-purple-300" /></div><div><h1 className="text-2xl font-bold text-white">ML Training Lab</h1><p className="mt-1 text-sm text-slate-400">Reproducible labelled simulation, held-out evaluation and deployable model artifacts</p></div></div><button onClick={load} className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-300"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</button></div>
-        {error && <div className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-300">{error}</div>}{message && <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-emerald-300">{message}</div>}
-        <div className="rounded-xl border border-purple-400/15 bg-purple-400/[0.03] p-5"><div className="grid gap-3 md:grid-cols-5"><Field label="Engine"><DarkSelect value={engine} onChange={(event) => setEngine(event.target.value)} className={inputClass}><option value="NODE">Node baseline</option><option value="PYTHON" disabled={!pythonAvailable}>Python specialized{pythonAvailable ? "" : " (offline)"}</option></DarkSelect></Field><Field label="Module"><DarkSelect value={module} onChange={(event) => setModule(event.target.value)} className={inputClass}>{modules.map((item) => <option key={item}>{item}</option>)}</DarkSelect></Field><Field label="Samples (100–5000)"><input type="number" min="100" max="5000" value={sampleCount} onChange={(event) => setSampleCount(Number(event.target.value))} className={inputClass} /></Field><Field label="Reproducible seed"><input type="number" value={seed} onChange={(event) => setSeed(Number(event.target.value))} className={inputClass} /></Field>{hasPermission("fleet-learning:manage") && <button disabled={busy} onClick={() => run(() => api.post("/intelligence/ml/train", { module, engine, sampleCount, seed }))} className="mt-5 flex h-10 items-center justify-center gap-2 rounded-lg border border-purple-400/20 bg-purple-400/10 px-3 text-xs text-purple-200"><Play className="h-3.5 w-3.5" /> Train + evaluate</button>}</div><p className="mt-3 text-[10px] text-slate-500">Python service: {pythonAvailable ? "online" : "offline/not configured"} · 75% training / 25% unseen holdout · deployment gate: precision ≥ 90%, recall ≥ 85%.</p></div>
-        <div className="grid gap-4 xl:grid-cols-[1.15fr_.85fr]"><section className="rounded-xl border border-slate-800 bg-slate-950/70"><div className="border-b border-slate-800 p-4"><h2 className="text-sm font-semibold text-white">Training runs</h2></div>{!runs.length ? <p className="p-12 text-center text-sm text-slate-600">No training runs yet.</p> : <div className="divide-y divide-slate-800/60">{runs.map((runItem) => <div key={runItem._id} className="p-4"><div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2">{runItem.status === "PASSED" ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <XCircle className="h-4 w-4 text-red-400" />}<div><p className="text-sm font-semibold text-slate-200">{runItem.module} · {runItem.runId}</p><p className="mt-1 text-[10px] text-slate-600">{runItem.dataset?.sampleCount} labelled samples · seed {runItem.seed} · {runItem.durationMs} ms</p></div></div><span className={`rounded-full border px-2 py-1 text-[9px] ${runItem.status === "PASSED" ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/20 bg-red-400/10 text-red-300"}`}>{runItem.status}</span></div><div className="mt-3 grid grid-cols-4 gap-2"><Metric label="Precision" value={metric(runItem.metrics?.precision)} /><Metric label="Recall" value={metric(runItem.metrics?.recall)} /><Metric label="F1" value={metric(runItem.metrics?.f1)} /><Metric label="Accuracy" value={metric(runItem.metrics?.accuracy)} /></div><p className="mt-2 truncate font-mono text-[9px] text-slate-700">Dataset SHA-256 {runItem.dataset?.hash}</p></div>)}</div>}</section>
-            <section className="rounded-xl border border-slate-800 bg-slate-950/70"><div className="border-b border-slate-800 p-4"><h2 className="text-sm font-semibold text-white">Model registry</h2></div><div className="space-y-3 p-4">{!models.length && <p className="py-8 text-center text-xs text-slate-600">No trained artifacts.</p>}{models.map((model) => <div key={model._id} className="rounded-lg border border-slate-800 bg-slate-900/30 p-3"><div className="flex justify-between gap-2"><div><p className="text-xs font-semibold text-slate-200">{model.modelKey} v{model.version}</p><p className="mt-1 text-[10px] text-slate-600">{model.artifact?.algorithm || "LOGISTIC_REGRESSION_GRADIENT_DESCENT"} · {model.artifact?.featureNames?.length || 0} features</p></div><span className="h-fit rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2 py-1 text-[9px] text-cyan-300">{model.status}</span></div><p className="mt-3 text-[10px] text-slate-400">Precision {metric(model.validation?.precision)} · Recall {metric(model.validation?.recall)}</p><p className="mt-2 text-[10px] text-slate-600">{model.modelCard?.purpose}. {model.modelCard?.limitations?.[0]}</p>{model.status === "VALIDATED" && hasPermission("fleet-learning:manage") && <button disabled={busy} onClick={() => run(() => api.post(`/intelligence/learning/${model._id}/activate`))} className="mt-3 flex items-center gap-1 rounded border border-emerald-400/20 px-2 py-1 text-[10px] text-emerald-300"><ShieldCheck className="h-3 w-3" /> Activate fleet-wide</button>}<p className="mt-2 truncate font-mono text-[9px] text-slate-700">Artifact {model.artifactHash}</p></div>)}</div></section></div>
-        <div className="rounded-xl border border-amber-400/15 bg-amber-400/[0.03] p-4 text-xs text-amber-200"><div className="flex gap-2"><Beaker className="mt-0.5 h-4 w-4 shrink-0" /><p>This is genuine supervised baseline training, but the dataset is simulated. Production claims require real labelled trials; PRD-specialized LSTM, autoencoder and XGBoost runtimes are recorded in each model card as remaining work.</p></div></div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-teal-300/25 bg-teal-400/10 text-teal-300"><BrainCircuit className="h-5 w-5" /></span>
+                <div><h1 className="text-2xl font-semibold text-white">ML Training Lab</h1><p className="mt-1 text-sm text-slate-400">Train, evaluate, inspect and deploy maritime detection models</p></div>
+            </div>
+            <button type="button" disabled={loading || Boolean(busy)} onClick={load} className="flex h-10 items-center justify-center gap-2 rounded-xl border border-[#355465] bg-[#132737] px-3 text-xs text-slate-200 transition hover:border-teal-300/35 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Refresh</button>
+        </div>
+
+        {error && <div role="alert" className="rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-200">{error}</div>}
+        {message && <div role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">{message}</div>}
+
+        <section className="rounded-2xl border border-[#2a4856] bg-[#132737] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><h2 className="text-base font-semibold text-white">1. Train and evaluate</h2><p className="mt-1 text-xs text-slate-400">75% training data · 25% unseen holdout · precision ≥ 90% and recall ≥ 85% to validate</p></div>
+                <span className={`rounded-full border px-3 py-1 text-[10px] font-semibold ${pythonHealth.available ? statusClass("ACTIVE") : statusClass("PENDING")}`}>Python specialized: {pythonHealth.available ? "online" : "offline"}</span>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_.7fr_.7fr_auto] xl:items-end">
+                <Field label="Engine"><DarkSelect aria-label="Training engine" value={engine} onChange={(event) => setEngine(event.target.value)} className={inputClass}><option value="NODE">Node baseline</option><option value="PYTHON" disabled={!pythonHealth.available}>Python specialized</option></DarkSelect></Field>
+                <Field label="Module"><DarkSelect aria-label="Detection module" value={module} onChange={(event) => setModule(event.target.value)} className={inputClass}>{modules.map((item) => <option key={item} value={item}>{item}</option>)}</DarkSelect></Field>
+                <Field label="Samples"><input aria-label="Training samples" type="number" min="100" max="5000" step="1" value={sampleCount} onChange={(event) => setSampleCount(event.target.value)} className={inputClass} /></Field>
+                <Field label="Seed"><input aria-label="Reproducible seed" type="number" step="1" value={seed} onChange={(event) => setSeed(event.target.value)} className={inputClass} /></Field>
+                {canManage && <button type="button" disabled={Boolean(busy) || loading} onClick={train} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-teal-300/30 bg-teal-400/15 px-4 text-xs font-semibold text-teal-100 transition hover:bg-teal-400/25 disabled:opacity-50"><Play className="h-4 w-4" />{busy === "train" ? "Training..." : "Train + evaluate"}</button>}
+            </div>
+            {!pythonHealth.available && <p className="mt-3 text-xs text-slate-400">Node baseline is ready. Python models require the local ML service and matching service key.</p>}
+        </section>
+
+        <div className="grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
+            <section className="overflow-hidden rounded-2xl border border-[#2a4856] bg-[#102333]">
+                <div className="flex items-center gap-2 border-b border-[#2a4856] bg-[#152b3a] px-5 py-4"><Clock3 className="h-4 w-4 text-teal-300" /><h2 className="text-sm font-semibold text-white">2. Training runs</h2><span className="ml-auto text-xs text-slate-400">{runs.length} recent</span></div>
+                {!runs.length ? <p className="p-8 text-center text-sm text-slate-400">No runs yet. Configure the training job above.</p> : <div className="max-h-[32rem] divide-y divide-[#2a4856] overflow-y-auto marine-scrollbar">{runs.map((item) => <article key={item._id} className="p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2"><div className="flex min-w-0 items-start gap-2.5">{item.status === "PASSED" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />}<div className="min-w-0"><p className="text-sm font-semibold text-slate-100">{item.module} <span className="font-normal text-slate-400">· {item.algorithm || "Node baseline"}</span></p><p className="mt-1 text-[11px] text-slate-400">{item.dataset?.sampleCount} simulated samples · {item.dataset?.trainingCount} train / {item.dataset?.holdoutCount} holdout · seed {item.seed}</p></div></div><Badge status={item.status} /></div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"><Metric label="Precision" value={metric(item.metrics?.precision)} /><Metric label="Recall" value={metric(item.metrics?.recall)} /><Metric label="F1" value={metric(item.metrics?.f1)} /><Metric label="Accuracy" value={metric(item.metrics?.accuracy)} /></div>
+                    <p className="mt-2 text-[10px] text-slate-500">{dateTime(item.createdAt)} · {item.durationMs} ms · Dataset SHA-256 {item.dataset?.hash?.slice(0, 12) || "--"}…</p>
+                </article>)}</div>}
+            </section>
+
+            <section className="overflow-hidden rounded-2xl border border-[#2a4856] bg-[#102333]">
+                <div className="flex items-center gap-2 border-b border-[#2a4856] bg-[#152b3a] px-5 py-4"><Cpu className="h-4 w-4 text-teal-300" /><h2 className="text-sm font-semibold text-white">3. Model registry</h2><span className="ml-auto text-xs text-slate-400">{models.length} artifacts</span></div>
+                {!models.length ? <p className="p-8 text-center text-sm text-slate-400">Train a model to create its artifact and model card.</p> : <div className="max-h-[32rem] space-y-3 overflow-y-auto p-4 marine-scrollbar">{models.map((item) => <article key={item._id} className={`rounded-xl border p-4 ${selectedModelId === item._id ? "border-teal-300/40 bg-teal-400/[0.06]" : "border-[#2a4856] bg-[#0b1d2c]"}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-2"><button type="button" onClick={() => { setSelectedModelId(item._id); setPrediction(null); setFeatures({}); }} className="min-w-0 text-left"><p className="break-words text-sm font-semibold text-slate-100">{item.modelKey} v{item.version}</p><p className="mt-1 text-[11px] text-slate-400">{item.artifact?.algorithm || "Model"} · {item.artifact?.featureNames?.length || 0} features</p></button><Badge status={item.status} /></div>
+                    <p className="mt-3 text-xs text-slate-300">Precision {metric(item.validation?.precision)} · Recall {metric(item.validation?.recall)}</p>
+                    <p className="mt-1 text-[11px] text-slate-400">{item.modelCard?.purpose}. {item.modelCard?.limitations?.[0]}</p>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-[10px] text-slate-500">Artifact {item.artifactHash?.slice(0, 16)}…</span>{item.status === "VALIDATED" && canManage && <button type="button" disabled={Boolean(busy) || (item.artifact?.engine === "PYTHON_SPECIALIZED" && !pythonHealth.available)} onClick={() => perform(`activate-${item._id}`, () => api.post(`/intelligence/learning/${item._id}/activate`), "Model activated.")} className="flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-40"><ShieldCheck className="h-3.5 w-3.5" />Activate fleet-wide</button>}</div>
+                </article>)}</div>}
+            </section>
+        </div>
+
+        {selectedModel && <div className="grid gap-4 xl:grid-cols-2">
+            <section className="rounded-2xl border border-[#2a4856] bg-[#102333] p-5">
+                <div className="flex items-center gap-2"><Activity className="h-4 w-4 text-teal-300" /><h2 className="text-sm font-semibold text-white">4. Inference preview</h2></div>
+                <p className="mt-1 text-xs text-slate-400">Selected: {selectedModel.modelKey} v{selectedModel.version}. Enter normalized features from 0 to 1 and test the stored artifact.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{featureNames.map((name) => <Field key={name} label={name}><input type="number" aria-label={name} min="0" max="1" step="0.01" value={features[name] ?? "0"} onChange={(event) => setFeatures((current) => ({ ...current, [name]: event.target.value }))} className={inputClass} /></Field>)}</div>
+                <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" disabled={Boolean(busy) || !featureNames.length || (selectedModel.artifact?.engine === "PYTHON_SPECIALIZED" && !pythonHealth.available)} onClick={preview} className="flex h-10 items-center gap-2 rounded-xl border border-teal-300/30 bg-teal-400/15 px-4 text-xs font-semibold text-teal-100 disabled:opacity-40"><Play className="h-3.5 w-3.5" />{busy === "infer" ? "Running..." : "Run preview"}</button>{prediction && <span className="text-sm font-semibold text-slate-100">{prediction.classification} · {metric(prediction.probability)} probability</span>}</div>
+                {prediction && <p className="mt-2 text-xs text-slate-400">Threshold {metric(prediction.threshold)} · {prediction.algorithm || selectedModel.artifact?.algorithm}</p>}
+            </section>
+            <section className="rounded-2xl border border-[#2a4856] bg-[#102333] p-5">
+                <div className="flex items-center gap-2"><Ship className="h-4 w-4 text-teal-300" /><h2 className="text-sm font-semibold text-white">5. Vessel deployments</h2></div>
+                <p className="mt-1 text-xs text-slate-400">Activation applies the model to online vessels and queues offline vessels for synchronization.</p>
+                {!modelDeployments.length ? (
+                    <p className="mt-5 rounded-xl border border-dashed border-[#355465] p-6 text-center text-xs text-slate-400">No deployments for this model yet.</p>
+                ) : (
+                    <div className="marine-scrollbar mt-4 max-h-64 space-y-2 overflow-y-auto">
+                        {modelDeployments.map((item) => <div key={item._id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2a4856] bg-[#0b1d2c] p-3">
+                            <div><p className="text-xs font-semibold text-slate-100">{item.vessel?.name || "Vessel"}</p><p className="mt-1 text-[10px] text-slate-400">v{item.currentVersion || "--"} active · v{item.targetVersion || "--"} target · {item.vessel?.status || "UNKNOWN"}</p></div>
+                            <div className="flex items-center gap-2">
+                                <Badge status={item.status} />
+                                {canManage && item.status === "PENDING" && item.vessel?.status !== "OFFLINE" && <button type="button" disabled={Boolean(busy)} onClick={() => perform(`sync-${item._id}`, () => api.post(`/intelligence/vessels/${item.vessel?._id || item.vessel}/sync`), "Vessel synchronized.")} className="rounded-lg border border-teal-300/25 px-2 py-1 text-[10px] text-teal-200 disabled:opacity-40">Sync</button>}
+                                {canManage && item.previousVersion && ["APPLIED", "ROLLED_BACK"].includes(item.status) && <button type="button" disabled={Boolean(busy)} onClick={() => perform(`rollback-${item._id}`, () => api.post(`/intelligence/learning/deployments/${item._id}/rollback`), "Deployment rolled back.")} className="flex items-center gap-1 rounded-lg border border-amber-300/25 px-2 py-1 text-[10px] text-amber-200 disabled:opacity-40"><RotateCcw className="h-3 w-3" />Rollback</button>}
+                            </div>
+                        </div>)}
+                    </div>
+                )}
+            </section>
+        </div>}
+
+        <div className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-xs leading-5 text-amber-100"><Beaker className="mt-0.5 h-4 w-4 shrink-0" /><p>Training uses simulated labelled data. Holdout metrics measure this dataset only; real maritime performance requires labelled vessel trials. The deterministic detectors remain active as a safety fallback.</p></div>
     </div>;
 };
-const Field = ({ label, children }) => <label><span className="mb-2 block text-[10px] uppercase text-slate-500">{label}</span>{children}</label>;
-const Metric = ({ label, value }) => <div className="rounded border border-slate-800 bg-slate-950 p-2"><p className="text-[9px] uppercase text-slate-600">{label}</p><p className="mt-1 text-xs font-semibold text-slate-200">{value}</p></div>;
+
+const Field = ({ label, children }) => <div className="min-w-0"><span className="mb-1.5 block break-words text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>{children}</div>;
+const Metric = ({ label, value }) => <div className="rounded-lg border border-[#2a4856] bg-[#091827] p-2.5"><p className="text-[10px] uppercase text-slate-400">{label}</p><p className="mt-1 text-sm font-semibold text-slate-100">{value}</p></div>;
+const Badge = ({ status }) => <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${statusClass(status)}`}>{status}</span>;
+
 export default MLLab;

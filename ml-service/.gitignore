@@ -1,4 +1,7 @@
 .venv/
+.uv-cache/
+.uv-python/
+.vendor/
 __pycache__/
 .pytest_cache/
 artifacts/*.joblib

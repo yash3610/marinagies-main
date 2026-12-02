@@ -637,3 +637,49 @@ button:disabled {
   outline: 2px solid rgba(100, 95, 255, 0.35);
   outline-offset: 2px;
 }
+.account-form .account-field-label {
+  display: block;
+  margin-bottom: 7px;
+  color: #303751;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-form .account-field-label span { color: #5c5df4; }
+
+.account-box .account-form .form-group input {
+  border: 1px solid #dfe2ef;
+  background: #f7f7fe;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.account-box .account-form .form-group input:focus {
+  border-color: #6262f4;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(98, 98, 244, 0.12);
+}
+
+.account-password-field { position: relative; }
+.account-box .account-form .account-password-field input { padding-right: 58px; }
+
+.account-password-field button {
+  position: absolute;
+  top: 0;
+  right: 7px;
+  display: flex;
+  width: 44px;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: #5962f2;
+  cursor: pointer;
+}
+
+.account-password-field button:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid #6262f4;
+  outline-offset: -4px;
+}
+

@@ -12,3 +12,9 @@ def test_specialized_trainers_emit_probabilities():
         probability, explanation = predict(result.bundle, dict(zip(FEATURES[module], [.9] * len(FEATURES[module]))))
         assert 0 <= probability <= 1
         assert explanation
+
+
+def test_edgearmor_default_training_passes_holdout_gate():
+    result = train_module("EDGEARMOR", 800, 1701)
+    assert result.metrics["precision"] >= .90
+    assert result.metrics["recall"] >= .85

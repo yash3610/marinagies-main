@@ -6,7 +6,7 @@ class TrainRequest(BaseModel):
     seed: int = 1701
 
 class PredictRequest(BaseModel):
-    model_id: str
+    model_id: str = Field(pattern=r"^[A-Za-z0-9_-]+$", max_length=100)
     features: dict[str, float]
     sequence: list[list[float]] | None = None
 

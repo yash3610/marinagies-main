@@ -1,0 +1,8 @@
+.venv
+.uv-cache
+.uv-python
+.vendor
+artifacts
+tests
+__pycache__
+.pytest_cache
